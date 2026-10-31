@@ -141,24 +141,30 @@ def test_oversized_response_rejected(test_scope: ScopeGuard) -> None:
     def handler_cl(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, headers={"Content-Length": "2048"}, text="A" * 2048)
 
-    with GuardedHttpClient(
-        scope_guard=test_scope,
-        limits=limits,
-        rate_limiter=RateLimiter(enabled=False),
-        transport=httpx.MockTransport(handler_cl),
-    ) as client, pytest.raises(ResponseTooLargeError):
+    with (
+        GuardedHttpClient(
+            scope_guard=test_scope,
+            limits=limits,
+            rate_limiter=RateLimiter(enabled=False),
+            transport=httpx.MockTransport(handler_cl),
+        ) as client,
+        pytest.raises(ResponseTooLargeError),
+    ):
         client.get("https://app.example.com/large")
 
     # Case 2: Oversized via streaming body without Content-Length
     def handler_stream(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=b"B" * 2048)
 
-    with GuardedHttpClient(
-        scope_guard=test_scope,
-        limits=limits,
-        rate_limiter=RateLimiter(enabled=False),
-        transport=httpx.MockTransport(handler_stream),
-    ) as client, pytest.raises(ResponseTooLargeError):
+    with (
+        GuardedHttpClient(
+            scope_guard=test_scope,
+            limits=limits,
+            rate_limiter=RateLimiter(enabled=False),
+            transport=httpx.MockTransport(handler_stream),
+        ) as client,
+        pytest.raises(ResponseTooLargeError),
+    ):
         client.get("https://app.example.com/large-stream")
 
 
@@ -198,11 +204,14 @@ def test_redirect_to_out_of_scope_host_blocked(test_scope: ScopeGuard) -> None:
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(302, headers={"Location": "https://evil.com/leak"})
 
-    with GuardedHttpClient(
-        scope_guard=test_scope,
-        rate_limiter=RateLimiter(enabled=False),
-        transport=httpx.MockTransport(handler),
-    ) as client, pytest.raises(ScopeError):
+    with (
+        GuardedHttpClient(
+            scope_guard=test_scope,
+            rate_limiter=RateLimiter(enabled=False),
+            transport=httpx.MockTransport(handler),
+        ) as client,
+        pytest.raises(ScopeError),
+    ):
         client.get("https://app.example.com/trap")
 
 
@@ -216,12 +225,15 @@ def test_redirect_loop_and_limit_exceeded(test_scope: ScopeGuard) -> None:
         return httpx.Response(302, headers={"Location": "/loop1"})
 
     limits = NetworkLimits(max_redirects=2)
-    with GuardedHttpClient(
-        scope_guard=test_scope,
-        limits=limits,
-        rate_limiter=RateLimiter(enabled=False),
-        transport=httpx.MockTransport(handler),
-    ) as client, pytest.raises(MaxRedirectsExceededError):
+    with (
+        GuardedHttpClient(
+            scope_guard=test_scope,
+            limits=limits,
+            rate_limiter=RateLimiter(enabled=False),
+            transport=httpx.MockTransport(handler),
+        ) as client,
+        pytest.raises(MaxRedirectsExceededError),
+    ):
         client.get("https://app.example.com/loop1")
 
 
@@ -267,19 +279,25 @@ def test_tls_and_connection_error_classification(test_scope: ScopeGuard) -> None
     def timeout_handler(_request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("Socket timed out")
 
-    with GuardedHttpClient(
-        scope_guard=test_scope,
-        rate_limiter=RateLimiter(enabled=False),
-        transport=httpx.MockTransport(timeout_handler),
-    ) as client, pytest.raises(ConnectionFailedError, match="timed out"):
+    with (
+        GuardedHttpClient(
+            scope_guard=test_scope,
+            rate_limiter=RateLimiter(enabled=False),
+            transport=httpx.MockTransport(timeout_handler),
+        ) as client,
+        pytest.raises(ConnectionFailedError, match="timed out"),
+    ):
         client.get("https://app.example.com/timeout")
 
     def ssl_error_handler(_request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
 
-    with GuardedHttpClient(
-        scope_guard=test_scope,
-        rate_limiter=RateLimiter(enabled=False),
-        transport=httpx.MockTransport(ssl_error_handler),
-    ) as client, pytest.raises(TLSValidationError, match="TLS verification failed"):
+    with (
+        GuardedHttpClient(
+            scope_guard=test_scope,
+            rate_limiter=RateLimiter(enabled=False),
+            transport=httpx.MockTransport(ssl_error_handler),
+        ) as client,
+        pytest.raises(TLSValidationError, match="TLS verification failed"),
+    ):
         client.get("https://app.example.com/bad-cert")
