@@ -121,3 +121,12 @@ python -m pip_audit
 - [Assessment Guide](docs/ASSESSMENT_GUIDE.md)
 - [Findings Methodology](docs/FINDINGS_METHODOLOGY.md)
 - [Known Limitations](docs/LIMITATIONS.md)
+
+---
+
+## 6. Repository Synchronization
+
+BountyPilot is maintained with automated synchronization to its private GitHub repository:
+- **Remote**: `https://github.com/omawachat07/BountyPilot.git`
+- **Visibility**: Private
+- **Sync Mechanism**: Local Git `post-commit` hook automatically pushes every committed change to `origin` while preserving strict local boundary controls.
