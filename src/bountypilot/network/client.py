@@ -10,8 +10,10 @@ from bountypilot.core.enums import PermittedMethod
 from bountypilot.core.exceptions import (
     ConnectionFailedError,
     MaxRedirectsExceededError,
+    OutOfScopeError,
     ProhibitedMethodError,
     ResponseTooLargeError,
+    SSRFProtectionError,
     TLSValidationError,
 )
 from bountypilot.evidence.redactor import redact_headers
@@ -166,7 +168,12 @@ class GuardedHttpClient:
                             current_url, redirect_loc
                         )
                         if not redirect_decision.is_allowed:
-                            self.scope_guard.assert_in_scope(redirect_decision.reason)
+                            if (
+                                "SSRF" in redirect_decision.reason
+                                or "cloud metadata" in redirect_decision.reason
+                            ):
+                                raise SSRFProtectionError(redirect_decision.reason)
+                            raise OutOfScopeError(redirect_decision.reason)
 
                         assert redirect_decision.normalized_url is not None
                         redirect_history.append(current_url)

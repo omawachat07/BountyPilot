@@ -1,5 +1,6 @@
 """Centralized ScopeGuard boundary enforcing strict target rules and SSRF protections."""
 
+import ipaddress
 from dataclasses import dataclass
 
 from bountypilot.core.exceptions import (
@@ -9,7 +10,7 @@ from bountypilot.core.exceptions import (
     ScopeError,
     SSRFProtectionError,
 )
-from bountypilot.scope.ip_guard import is_cloud_metadata_hostname
+from bountypilot.scope.ip_guard import BLOCKED_METADATA_IPS, is_cloud_metadata_hostname
 from bountypilot.scope.normalizer import NormalizedURL, normalize_target_url
 from bountypilot.scope.resolver import DNSResolver, StandardDNSResolver, validate_resolved_addresses
 
@@ -60,6 +61,13 @@ class ScopeGuard:
 
         if is_cloud_metadata_hostname(cand):
             return False, f"Hostname '{cand}' matches cloud metadata and is forbidden."
+
+        try:
+            ip = ipaddress.ip_address(cand)
+            if ip in BLOCKED_METADATA_IPS:
+                return False, f"Target IP '{cand}' matches cloud metadata and is forbidden."
+        except ValueError:
+            pass
 
         if cand == target_host:
             return True, f"Hostname '{cand}' matches primary target exactly."
