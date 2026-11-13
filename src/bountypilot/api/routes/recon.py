@@ -130,6 +130,7 @@ def run_tool_adapter(
         allow_subdomains=t.allow_subdomains,
         allow_private_network=t.allow_private_network,
         allowed_ports=t.allowed_ports or [t.port],
+        additional_hostnames=t.additional_hostnames,
     )
 
     # Mandatory security & scope enforcement

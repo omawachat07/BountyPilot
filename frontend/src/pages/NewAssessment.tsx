@@ -10,9 +10,184 @@ import {
   Network,
   ArrowRight,
   Cpu,
+  Layers,
+  ChevronDown,
+  ChevronUp,
+  Globe,
+  FileCode,
+  Check,
+  Compass,
 } from 'lucide-react';
 import { Engagement, LiveScanStatus, AdapterStatus } from '../types';
 import { api } from '../services/api';
+
+interface AssessmentProfile {
+  id: string;
+  name: string;
+  badge: string;
+  badgeClass: string;
+  description: string;
+  recommendedFor: string;
+  defaultMaxDepth: number;
+  defaultMaxPages: number;
+  defaultRateLimitRps: number;
+  operations: {
+    category: string;
+    items: string[];
+  }[];
+}
+
+const ASSESSMENT_PROFILES: AssessmentProfile[] = [
+  {
+    id: 'passive-recon',
+    name: 'Passive Reconnaissance',
+    badge: 'NON-INTRUSIVE',
+    badgeClass: 'text-blue-400 bg-blue-950/60 border-blue-800',
+    description: 'Inspect public DNS, certificates, and response headers without crawler spidering or active fuzzing.',
+    recommendedFor: 'Initial target reconnaissance & external asset validation',
+    defaultMaxDepth: 0,
+    defaultMaxPages: 10,
+    defaultRateLimitRps: 1.0,
+    operations: [
+      {
+        category: 'DNS Reconnaissance',
+        items: ['Query A, AAAA, CNAME, MX, TXT, NS records via dnspython', 'Evaluate SPF and DMARC mail authentication posture'],
+      },
+      {
+        category: 'TLS Certificate Inspection',
+        items: ['Extract X.509 certificate chain, Subject Alternative Names (SANs)', 'Verify validity dates, issuer trust, and cryptographic fingerprints'],
+      },
+      {
+        category: 'Passive Subdomain Discovery',
+        items: ['Query crt.sh and Certificate Transparency logs for in-scope hosts'],
+      },
+      {
+        category: 'Technology Fingerprinting',
+        items: ['Inspect HTTP response headers, server banners, cookies, and meta tags'],
+      },
+    ],
+  },
+  {
+    id: 'standard-web',
+    name: 'Standard Web Assessment',
+    badge: 'RECOMMENDED',
+    badgeClass: 'text-emerald-400 bg-emerald-950/60 border-emerald-800',
+    description: 'Balanced security review combining passive recon, polite crawling, sensitive exposures, and WSTG v4.2 analyzers.',
+    recommendedFor: 'Production web applications, client assessments, bug bounty scopes',
+    defaultMaxDepth: 2,
+    defaultMaxPages: 50,
+    defaultRateLimitRps: 1.0,
+    operations: [
+      {
+        category: 'All Passive Reconnaissance Operations',
+        items: ['DNS records, TLS chain, SAN discovery, tech fingerprinting'],
+      },
+      {
+        category: 'Bounded Web Crawler',
+        items: ['Extract same-origin anchors and scripts up to Depth 2 (max 50 endpoints)'],
+      },
+      {
+        category: 'Sensitive Exposure Detection',
+        items: ['Probe for .git, .env, backup archives, DS_Store, and source leakage'],
+      },
+      {
+        category: 'Security Header Compliance',
+        items: ['Audit HSTS, Content-Security-Policy, X-Frame-Options, Cookie security flags'],
+      },
+      {
+        category: 'CORS & Cache Misconfigurations',
+        items: ['Test origin reflection, null origin allowance, credentialed wildcards, Cache-Control'],
+      },
+    ],
+  },
+  {
+    id: 'api-security',
+    name: 'API Security Assessment',
+    badge: 'SPECIALIZED',
+    badgeClass: 'text-purple-400 bg-purple-950/60 border-purple-800',
+    description: 'Specialized for REST and GraphQL APIs. Discovers OpenAPI schemas, audits HTTP verbs, and flags auth leaks.',
+    recommendedFor: 'Backend APIs, microservices, SPA backends, mobile API endpoints',
+    defaultMaxDepth: 2,
+    defaultMaxPages: 80,
+    defaultRateLimitRps: 2.0,
+    operations: [
+      {
+        category: 'API Route & Schema Discovery',
+        items: ['Extract API routes from JS bundles, locate OpenAPI / Swagger specs (/openapi.json, /swagger.json)'],
+      },
+      {
+        category: 'HTTP Verb Auditing',
+        items: ['Audit OPTIONS, PUT, DELETE, PATCH method allowances on discovered endpoints'],
+      },
+      {
+        category: 'Unauthenticated Route Detection',
+        items: ['Test discovered sensitive routes for missing authentication tokens or unauthenticated access'],
+      },
+      {
+        category: 'Information Leakage & Error Handling',
+        items: ['Audit error responses for stack traces, debug headers, internal IP disclosures'],
+      },
+    ],
+  },
+  {
+    id: 'deep-authorized',
+    name: 'Deep Authorized Assessment',
+    badge: 'FULL AUDIT',
+    badgeClass: 'text-amber-400 bg-amber-950/60 border-amber-800',
+    description: 'Comprehensive dual-engine assessment executing full crawler depth, extended route mapping, and external adapters.',
+    recommendedFor: 'Explicitly authorized pentests, staging audits, pre-release sign-offs',
+    defaultMaxDepth: 3,
+    defaultMaxPages: 100,
+    defaultRateLimitRps: 2.5,
+    operations: [
+      {
+        category: 'Full Dual-Engine Execution',
+        items: ['Native Python analyzers + ProjectDiscovery Nuclei & Naabu (when available)'],
+      },
+      {
+        category: 'Deep Route & Endpoint Mapping',
+        items: ['Exhaustive crawler depth 3 up to 100 pages, regex endpoint discovery across all JS assets'],
+      },
+      {
+        category: 'Full Vulnerability Analyzer Suite',
+        items: ['Directory listings, sensitive file probing, full OWASP Top 10 header & cookie checks'],
+      },
+      {
+        category: 'Comprehensive Port & Service Verification',
+        items: ['Authorized port connectivity verification with Naabu / native socket fallback'],
+      },
+    ],
+  },
+  {
+    id: 'local-lab',
+    name: 'Local Security Lab',
+    badge: 'LAB TESTING',
+    badgeClass: 'text-cyan-400 bg-cyan-950/60 border-cyan-800',
+    description: 'Preconfigured for local training fixtures (OWASP Juice Shop, DVWA, WebGoat) with loopback permissions.',
+    recommendedFor: 'Local Docker containers, offline security practice, verification testbeds',
+    defaultMaxDepth: 2,
+    defaultMaxPages: 60,
+    defaultRateLimitRps: 3.0,
+    operations: [
+      {
+        category: 'Loopback & Private Network Access',
+        items: ['Authorized access to 127.0.0.1, localhost, and RFC 1918 test containers'],
+      },
+      {
+        category: 'Fast Fixture Crawling & Route Mapping',
+        items: ['Rapid crawl of lab endpoints, scoreboards, and administration panels'],
+      },
+      {
+        category: 'Known Security Flaw Verification',
+        items: ['Verify common lab misconfigurations, missing security headers, sensitive file exposures'],
+      },
+      {
+        category: 'Instant Fix & Retest Sandbox',
+        items: ['Immediate retest verification loop against editable local source code'],
+      },
+    ],
+  },
+];
 
 interface NewAssessmentProps {
   engagement: Engagement | null;
@@ -25,6 +200,15 @@ export const NewAssessment: React.FC<NewAssessmentProps> = ({
   onNavigate,
   onAssessmentCompleted,
 }) => {
+  // Initial profile based on target environment
+  const initialProfileId =
+    engagement?.target_definition.environment === 'local-lab' ||
+    engagement?.target_definition.allow_private_network
+      ? 'local-lab'
+      : 'standard-web';
+
+  const [selectedProfileId, setSelectedProfileId] = useState<string>(initialProfileId);
+  const [showOperations, setShowOperations] = useState(false);
   const [maxDepth, setMaxDepth] = useState(2);
   const [maxPages, setMaxPages] = useState(50);
   const [rateLimitRps, setRateLimitRps] = useState(1.0);
@@ -35,6 +219,16 @@ export const NewAssessment: React.FC<NewAssessmentProps> = ({
   useEffect(() => {
     api.getAdapterStatuses().then(setAdapterStatuses).catch((e) => console.error(e));
   }, []);
+
+  const selectedProfile =
+    ASSESSMENT_PROFILES.find((p) => p.id === selectedProfileId) || ASSESSMENT_PROFILES[1];
+
+  const handleSelectProfile = (profile: AssessmentProfile) => {
+    setSelectedProfileId(profile.id);
+    setMaxDepth(profile.defaultMaxDepth);
+    setMaxPages(profile.defaultMaxPages);
+    setRateLimitRps(profile.defaultRateLimitRps);
+  };
 
   const [scanStatus, setScanStatus] = useState<LiveScanStatus>({
     is_running: false,
@@ -149,6 +343,105 @@ export const NewAssessment: React.FC<NewAssessmentProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Controls and Live Monitor (2 cols) */}
         <div className="lg:col-span-2 space-y-6">
+          {/* Assessment Profiles Selector */}
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 space-y-4 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-800">
+              <h2 className="text-xs font-mono uppercase font-bold text-slate-300 tracking-wider flex items-center gap-2">
+                <Compass className="w-4 h-4 text-emerald-400" />
+                Select Assessment Profile
+              </h2>
+              <span className="text-[10px] font-mono text-slate-400">
+                Active: <strong className="text-cyan-400">{selectedProfile.name}</strong>
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-400">
+              Select a predefined assessment strategy tailored to your target scope, environment, and authorization boundaries.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-1">
+              {ASSESSMENT_PROFILES.map((profile) => {
+                const isSelected = profile.id === selectedProfileId;
+                return (
+                  <button
+                    key={profile.id}
+                    type="button"
+                    onClick={() => handleSelectProfile(profile)}
+                    disabled={scanStatus.is_running}
+                    className={`p-3.5 rounded-xl border text-left transition-all relative flex flex-col justify-between ${
+                      isSelected
+                        ? 'bg-slate-950 border-emerald-500/80 ring-1 ring-emerald-500/50 shadow-md shadow-emerald-950/20'
+                        : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-950'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                        <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border uppercase ${profile.badgeClass}`}>
+                          {profile.badge}
+                        </span>
+                        {isSelected && (
+                          <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                            <Check className="w-3 h-3 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="text-xs font-bold text-slate-200">{profile.name}</h4>
+                      <p className="text-[11px] text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                        {profile.description}
+                      </p>
+                    </div>
+
+                    <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px] font-mono text-slate-500">
+                      <span>Depth: {profile.defaultMaxDepth}</span>
+                      <span>Max: {profile.defaultMaxPages}</span>
+                      <span>{profile.defaultRateLimitRps} rps</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Expandable Operations Drawer */}
+            <div className="pt-2 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowOperations(!showOperations)}
+                className="w-full flex items-center justify-between py-2 text-xs font-mono text-cyan-400 hover:text-cyan-300 transition-colors"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>
+                    {showOperations ? 'Hide' : 'View'} Included Security Operations ({selectedProfile.name})
+                  </span>
+                </span>
+                {showOperations ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+
+              {showOperations && (
+                <div className="mt-2.5 p-4 bg-slate-950/80 rounded-xl border border-slate-800/80 space-y-3">
+                  <div className="text-[10px] font-mono uppercase text-slate-500 tracking-wider">
+                    Recommended Target Type: <span className="text-slate-300 font-semibold">{selectedProfile.recommendedFor}</span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                    {selectedProfile.operations.map((cat, idx) => (
+                      <div key={idx} className="bg-slate-900/80 p-3 rounded-lg border border-slate-800 space-y-1.5">
+                        <div className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span>{cat.category}</span>
+                        </div>
+                        <ul className="text-[11px] text-slate-400 space-y-1 pl-5 list-disc">
+                          {cat.items.map((item, i) => (
+                            <li key={i}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* Execution Limits & Sliders */}
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 space-y-5 shadow-sm">
             <h2 className="text-xs font-mono uppercase font-bold text-slate-300 tracking-wider flex items-center gap-2">
@@ -408,7 +701,20 @@ export const NewAssessment: React.FC<NewAssessmentProps> = ({
 
             <div className="space-y-3 text-xs font-mono">
               <div className="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-1">
-                <span className="text-[10px] text-slate-500 uppercase block">Target Origin</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] text-slate-500 uppercase block">Target Origin</span>
+                  <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border uppercase font-bold ${
+                    (engagement.target_definition.environment || 'production') === 'production'
+                      ? 'bg-rose-950/60 text-rose-300 border-rose-800/80'
+                      : (engagement.target_definition.environment || 'production') === 'staging'
+                      ? 'bg-amber-950/60 text-amber-300 border-amber-800/80'
+                      : (engagement.target_definition.environment || 'production') === 'local-lab'
+                      ? 'bg-cyan-950/60 text-cyan-300 border-cyan-800/80'
+                      : 'bg-blue-950/60 text-blue-300 border-blue-800/80'
+                  }`}>
+                    {engagement.target_definition.environment || 'production'}
+                  </span>
+                </div>
                 <span className="text-emerald-400 font-bold break-all block">{engagement.target_definition.normalized_url}</span>
               </div>
 
@@ -427,8 +733,10 @@ export const NewAssessment: React.FC<NewAssessmentProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
-                  <span className="text-[10px] text-slate-500 uppercase block">HTTP Verbs</span>
-                  <span className="text-cyan-400 font-semibold">GET, HEAD, OPTS</span>
+                  <span className="text-[10px] text-slate-500 uppercase block">Auth Basis</span>
+                  <span className="text-cyan-400 font-semibold truncate block">
+                    {engagement.authorization?.authorization_basis || 'Owner Consent'}
+                  </span>
                 </div>
                 <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
                   <span className="text-[10px] text-slate-500 uppercase block">Lab Mode</span>
@@ -437,6 +745,15 @@ export const NewAssessment: React.FC<NewAssessmentProps> = ({
                   </span>
                 </div>
               </div>
+
+              {engagement.target_definition.additional_hostnames && engagement.target_definition.additional_hostnames.length > 0 && (
+                <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800 space-y-1">
+                  <span className="text-[10px] text-slate-500 uppercase block">Additional Authorized Hosts</span>
+                  <span className="text-slate-300 text-[11px] break-all block">
+                    {engagement.target_definition.additional_hostnames.join(', ')}
+                  </span>
+                </div>
+              )}
             </div>
 
             {!isAuthorized && (

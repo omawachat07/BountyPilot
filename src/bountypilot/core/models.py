@@ -30,6 +30,8 @@ class TargetDefinition(BaseModel):
     allow_subdomains: bool = False
     allow_private_network: bool = False
     allowed_ports: list[int] = Field(default_factory=list)
+    additional_hostnames: list[str] = Field(default_factory=list)
+    environment: str = Field(default="production")
 
 
 class AuthorizationRecord(BaseModel):
@@ -46,6 +48,12 @@ class AuthorizationRecord(BaseModel):
             "the approved engagement scope."
         )
     )
+    authorization_basis: str = Field(default="Owner Consent")
+    permitted_methods: list[str] = Field(
+        default_factory=lambda: ["passive_recon", "active_web", "api_probing"]
+    )
+    starts_at: datetime | None = None
+    expires_at: datetime | None = None
 
 
 class AuditEvent(BaseModel):

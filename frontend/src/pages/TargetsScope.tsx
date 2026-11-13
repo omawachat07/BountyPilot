@@ -172,9 +172,12 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
   const [showWizardModal, setShowWizardModal] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
   const [authorizingEng, setAuthorizingEng] = useState<Engagement | null>(null);
-  const [analystName, setAnalystName] = useState('');
+  const [analystName, setAnalystName] = useState('Security Analyst');
+  const [authBasis, setAuthBasis] = useState('Owner Consent');
   const [authConfirmed, setAuthConfirmed] = useState(false);
   const [deleteConfirmEng, setDeleteConfirmEng] = useState<Engagement | null>(null);
+  const [showDeduplicateModal, setShowDeduplicateModal] = useState(false);
+  const [cleaningDuplicates, setCleaningDuplicates] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -189,6 +192,31 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
   }, [engagements]);
 
   const hasDuplicateScopes = Object.values(duplicatesByUrl).some((count) => count > 1);
+
+  // Identify redundant pending duplicate engagements for safe cleanup
+  const duplicatePendingEngagements = useMemo(() => {
+    const urlGroups: Record<string, Engagement[]> = {};
+    for (const eng of engagements) {
+      const url = (eng.target_definition?.normalized_url || '').toLowerCase();
+      if (!urlGroups[url]) urlGroups[url] = [];
+      urlGroups[url].push(eng);
+    }
+    const toClean: Engagement[] = [];
+    for (const [, list] of Object.entries(urlGroups)) {
+      if (list.length > 1) {
+        // Keep completed first, then latest created
+        const sorted = [...list].sort((a, b) => {
+          if (a.status === 'Completed' && b.status !== 'Completed') return -1;
+          if (b.status === 'Completed' && a.status !== 'Completed') return 1;
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        });
+        // The first one is kept as primary; redundant pending entries can be cleaned
+        const redundant = sorted.slice(1).filter((e) => e.status === 'Pending');
+        toClean.push(...redundant);
+      }
+    }
+    return toClean;
+  }, [engagements]);
 
   const formatCardDate = (dateStr?: string) => {
     if (!dateStr) return '';
@@ -206,15 +234,19 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
     }
   };
 
-  // 6-Step Wizard Form State (Strictly initialized with empty values - never populated from page copy)
+  // 6-Step Wizard Form State (Target-independent & clean defaults)
   const [formData, setFormData] = useState({
     name: '',
     description: '',
+    environment: 'production',
     raw_target: '',
+    additional_hostnames: '',
     allow_subdomains: false,
     allow_private_network: false,
     custom_ports: '',
-    analyst_name: 'AppSec Lead Auditor',
+    analyst_name: 'Security Analyst',
+    authorization_basis: 'Owner Consent',
+    permitted_methods: ['passive_recon', 'active_web', 'api_probing'],
     auth_declaration: false,
   });
 
@@ -223,11 +255,15 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
     setFormData({
       name: '',
       description: '',
+      environment: 'production',
       raw_target: '',
+      additional_hostnames: '',
       allow_subdomains: false,
       allow_private_network: false,
       custom_ports: '',
-      analyst_name: 'AppSec Lead Auditor',
+      analyst_name: 'Security Analyst',
+      authorization_basis: 'Owner Consent',
+      permitted_methods: ['passive_recon', 'active_web', 'api_probing'],
       auth_declaration: false,
     });
     setErrorMsg(null);
@@ -274,6 +310,11 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
         throw new Error(portValidation.error || 'Invalid destination port configuration.');
       }
 
+      const additionalHosts = formData.additional_hostnames
+        .split(',')
+        .map((h) => h.trim().toLowerCase())
+        .filter(Boolean);
+
       await api.createTarget({
         name: formData.name.trim(),
         description: formData.description.trim(),
@@ -281,7 +322,11 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
         allow_subdomains: formData.allow_subdomains,
         allow_private_network: formData.allow_private_network,
         allowed_ports: portValidation.ports,
+        additional_hostnames: additionalHosts,
+        environment: formData.environment,
         analyst_name: formData.analyst_name.trim() || undefined,
+        authorization_basis: formData.authorization_basis,
+        permitted_methods: formData.permitted_methods,
       });
 
       setShowWizardModal(false);
@@ -301,9 +346,14 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
     if (!authorizingEng || !analystName.trim() || !authConfirmed) return;
     setLoading(true);
     try {
-      await api.authorizeTarget(authorizingEng.engagement_id, analystName.trim());
+      await api.authorizeTarget(
+        authorizingEng.engagement_id,
+        analystName.trim(),
+        authBasis,
+        ['passive_recon', 'active_web', 'api_probing']
+      );
       setAuthorizingEng(null);
-      setAnalystName('');
+      setAnalystName('Security Analyst');
       setAuthConfirmed(false);
       onRefresh();
     } catch (err: unknown) {
@@ -312,6 +362,23 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
       console.error('[TargetScope] Authorization error:', msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCleanDuplicates = async () => {
+    setCleaningDuplicates(true);
+    try {
+      for (const eng of duplicatePendingEngagements) {
+        await api.deleteTarget(eng.engagement_id);
+      }
+      setShowDeduplicateModal(false);
+      onRefresh();
+    } catch (err: unknown) {
+      const msg = formatErrorMessage(err, 'Failed to clean duplicate target scopes.');
+      setErrorMsg(msg);
+      console.error('[TargetScope] Deduplication error:', msg);
+    } finally {
+      setCleaningDuplicates(false);
     }
   };
 
@@ -359,19 +426,30 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
 
       {/* Duplicate Target Scope Awareness Banner */}
       {hasDuplicateScopes && (
-        <div className="p-4 bg-amber-950/40 border border-amber-800/70 rounded-xl text-xs text-amber-200 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <div className="font-semibold text-amber-300 flex items-center gap-2">
-              <span>Duplicate Target Scopes Detected</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-900/60 border border-amber-700/60">
-                ACTION RECOMMENDED
-              </span>
+        <div className="p-4 bg-amber-950/40 border border-amber-800/70 rounded-xl text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-semibold text-amber-300 flex items-center gap-2">
+                <span>Duplicate Target Scopes Detected</span>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-900/60 border border-amber-700/60">
+                  ACTION RECOMMENDED
+                </span>
+              </div>
+              <p className="text-amber-200/90 leading-relaxed">
+                Multiple registered engagements share identical destination URLs. Each entry maintains separate audit trails. You can review and safely clean unassessed redundant duplicates.
+              </p>
             </div>
-            <p className="text-amber-200/90 leading-relaxed">
-              Multiple registered engagements share identical destination URLs. Each entry maintains separate audit trails. You can review the creation timestamps and unique IDs below, and safely remove redundant duplicates using the trash icon.
-            </p>
           </div>
+          {duplicatePendingEngagements.length > 0 && (
+            <button
+              onClick={() => setShowDeduplicateModal(true)}
+              className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs shrink-0 cursor-pointer shadow transition-all flex items-center gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clean Redundant Pending ({duplicatePendingEngagements.length})</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -448,6 +526,17 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                             <Check className="w-2.5 h-2.5" /> ACTIVE
                           </span>
                         )}
+                        <span className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded border uppercase font-semibold ${
+                          (eng.target_definition.environment || 'production') === 'production'
+                            ? 'bg-rose-950/60 text-rose-300 border-rose-800/80'
+                            : (eng.target_definition.environment || 'production') === 'staging'
+                            ? 'bg-amber-950/60 text-amber-300 border-amber-800/80'
+                            : (eng.target_definition.environment || 'production') === 'local-lab'
+                            ? 'bg-cyan-950/60 text-cyan-300 border-cyan-800/80'
+                            : 'bg-blue-950/60 text-blue-300 border-blue-800/80'
+                        }`}>
+                          {eng.target_definition.environment || 'production'}
+                        </span>
                         {eng.is_authorized ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 px-2 py-0.5 rounded font-semibold">
                             AUTHORIZED
@@ -514,16 +603,25 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                       </span>
                     </div>
                     <div>
+                      <span className="text-slate-400">Basis: </span>
+                      <span className="text-slate-200">
+                        {eng.authorization?.authorization_basis || 'Consent Verified'}
+                      </span>
+                    </div>
+                    <div>
                       <span className="text-slate-400">Lab Exception: </span>
                       <span className={eng.target_definition.allow_private_network ? 'text-emerald-400 font-bold' : 'text-slate-200'}>
                         {eng.target_definition.allow_private_network ? 'Enabled (Loopback)' : 'Disabled'}
                       </span>
                     </div>
-                    <div>
-                      <span className="text-slate-400">SSRF Guard: </span>
-                      <span className="text-emerald-400 font-bold">ENFORCED</span>
-                    </div>
                   </div>
+
+                  {eng.target_definition.additional_hostnames && eng.target_definition.additional_hostnames.length > 0 && (
+                    <div className="text-[10px] font-mono bg-slate-950/40 p-2 rounded border border-slate-800 text-slate-400">
+                      <span className="text-slate-500 uppercase font-semibold">Additional Hosts: </span>
+                      <span className="text-slate-300">{eng.target_definition.additional_hostnames.join(', ')}</span>
+                    </div>
+                  )}
 
                   {/* Card Actions */}
                   <div className="flex items-center justify-between pt-1">
@@ -634,7 +732,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
           {wizardStep === 1 && (
             <div className="space-y-4 animate-in fade-in duration-150">
               <div className="text-xs font-semibold uppercase text-cyan-400 tracking-wider font-mono">
-                Step 1: Engagement Details
+                Step 1: Engagement Details & Environment
               </div>
 
               <div>
@@ -660,7 +758,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                   data-testid="wizard-name-input"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g. Web Tier Assessment — OWASP Juice Shop"
+                  placeholder="e.g. Production Web Portal — Acme Cloud"
                   className={`w-full px-3 py-2 text-xs bg-slate-950 border ${
                     formData.name.trim().length > 0 && formData.name.trim().length < 2
                       ? 'border-amber-500'
@@ -676,6 +774,35 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                     Engagement name must be at least 2 characters.
                   </p>
                 )}
+              </div>
+
+              {/* Environment Selection */}
+              <div>
+                <label className="block text-xs font-medium text-slate-200 mb-1.5">
+                  Deployment Environment <span className="text-rose-400">*</span>
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    { id: 'production', label: 'Production', desc: 'Live external web app' },
+                    { id: 'staging', label: 'Staging', desc: 'Pre-production test tier' },
+                    { id: 'development', label: 'Development', desc: 'Internal dev / QA tier' },
+                    { id: 'local-lab', label: 'Local Lab', desc: 'Offline container testbed' },
+                  ].map((env) => (
+                    <button
+                      key={env.id}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, environment: env.id })}
+                      className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                        formData.environment === env.id
+                          ? 'border-cyan-500 bg-cyan-950/40 text-cyan-200 ring-1 ring-cyan-500'
+                          : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold">{env.label}</div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">{env.desc}</div>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div>
@@ -700,8 +827,8 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                   data-testid="wizard-description-input"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="e.g. Authorized defensive posture assessment against web tier endpoints..."
-                  rows={3}
+                  placeholder="e.g. Authorized defensive posture assessment against primary customer-facing portal and API routes..."
+                  rows={2}
                   className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 resize-none"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
@@ -742,7 +869,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                       };
                     });
                   }}
-                  placeholder="http://127.0.0.1:3000/ or https://target.corp.local:8443/"
+                  placeholder="https://app.example.com/ or https://api.staging.example.com:8443/"
                   className={`w-full px-3 py-2 text-xs font-mono bg-slate-950 border ${
                     !urlValidation.isValid && formData.raw_target.trim()
                       ? 'border-rose-500'
@@ -761,7 +888,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                     <div>
                       <div className="font-semibold">Local Lab / Loopback Detected</div>
                       <div className="text-[11px] text-amber-300/80 mt-0.5">
-                        Target points to local loopback (<code>{urlValidation.hostname}</code>). Ensure you enable Private-Network / Lab Mode in Step 4 for OWASP Juice Shop testing.
+                        Target points to local loopback (<code>{urlValidation.hostname}</code>). Ensure you enable Private-Network / Lab Mode in Step 4 for container or test service testing.
                       </div>
                     </div>
                   </div>
@@ -808,9 +935,10 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
               </div>
 
               <div className="bg-slate-950/80 p-3.5 rounded-lg border border-slate-800 text-xs space-y-1.5 font-mono">
-                <div className="text-slate-400">// Example Authorized Lab Targets:</div>
-                <div className="text-emerald-400">http://127.0.0.1:3000/ (Juice Shop Local Lab)</div>
-                <div className="text-cyan-400">https://demo.owasp-juice.shop/ (Public Demo)</div>
+                <div className="text-slate-400">// Supported Target Examples:</div>
+                <div className="text-cyan-400">https://app.example.com/ (Production Web App)</div>
+                <div className="text-sky-400">https://api.example.com:8443/ (Staging API / Custom Port)</div>
+                <div className="text-emerald-400">http://127.0.0.1:8080/ (Local Container Lab)</div>
               </div>
             </div>
           )}
@@ -819,7 +947,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
           {wizardStep === 3 && (
             <div className="space-y-4 animate-in fade-in duration-150">
               <div className="text-xs font-semibold uppercase text-cyan-400 tracking-wider font-mono">
-                Step 3: Scope Boundaries & Port Whitelist
+                Step 3: Scope Boundaries, Ports & Multiple Hosts
               </div>
 
               <div className="space-y-3 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
@@ -842,6 +970,23 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-200 mb-1">
+                  Additional Authorized Hostnames (Optional, comma-separated)
+                </label>
+                <input
+                  type="text"
+                  data-testid="wizard-additional-hosts-input"
+                  value={formData.additional_hostnames}
+                  onChange={(e) => setFormData({ ...formData, additional_hostnames: e.target.value })}
+                  placeholder="e.g. api.example.com, auth.example.com, cdn.example.com"
+                  className="w-full px-3 py-2 text-xs font-mono bg-slate-950 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Authorize additional specific hostnames or API gateways belonging to this same engagement scope.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   Allowed Destination Ports (comma-separated)
                 </label>
                 <input
@@ -849,7 +994,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                   data-testid="wizard-ports-input"
                   value={formData.custom_ports || (urlValidation.isValid ? String(urlValidation.port) : '80, 443')}
                   onChange={(e) => setFormData({ ...formData, custom_ports: e.target.value })}
-                  placeholder="e.g. 3000 (Local Lab) or 80, 443"
+                  placeholder="e.g. 443, 8443 or 80, 443, 8080"
                   className={`w-full px-3 py-2 text-xs font-mono bg-slate-950 border ${
                     !portValidation.isValid ? 'border-rose-500' : 'border-slate-700'
                   } rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500`}
@@ -890,7 +1035,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                      Permits connections to local loopback (<code>127.0.0.1</code> / <code>localhost</code>) specifically for OWASP Juice Shop. All other RFC 1918 subnets (<code>192.168.x.x</code>, <code>10.x.x.x</code>) and link-local cloud metadata (<code>169.254.169.254</code>) remain unconditionally blocked.
+                      Permits connections to local loopback (<code>127.0.0.1</code> / <code>localhost</code>) and authorized private subnets for local testing containers (e.g. Juice Shop, DVWA, local microservices). All unroutable cloud metadata (<code>169.254.169.254</code>) remains unconditionally blocked.
                     </div>
                   </div>
                 </label>
@@ -912,7 +1057,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
           {wizardStep === 5 && (
             <div className="space-y-4 animate-in fade-in duration-150">
               <div className="text-xs font-semibold uppercase text-cyan-400 tracking-wider font-mono">
-                Step 5: Operator Authorization Record
+                Step 5: Operator Authorization & Legal Basis
               </div>
 
               <div>
@@ -924,9 +1069,28 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                   data-testid="wizard-analyst-input"
                   value={formData.analyst_name}
                   onChange={(e) => setFormData({ ...formData, analyst_name: e.target.value })}
-                  placeholder="e.g. Lead AppSec Auditor"
+                  placeholder="e.g. Lead AppSec Auditor or your username"
                   className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-200 mb-1">
+                  Authorization Basis / Scope Agreement <span className="text-rose-400">*</span>
+                </label>
+                <select
+                  value={formData.authorization_basis}
+                  onChange={(e) => setFormData({ ...formData, authorization_basis: e.target.value })}
+                  className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:border-cyan-500 cursor-pointer"
+                >
+                  <option value="Owner Consent">Owner Consent (Direct Written Consent)</option>
+                  <option value="Bug Bounty Program">Bug Bounty Program (Public / Private Scope Agreement)</option>
+                  <option value="Internal Security Audit">Internal Security Audit (Organization-Owned Application)</option>
+                  <option value="Client Pentest Contract">Client Pentest Contract (Third-Party Assessment)</option>
+                </select>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Records the legal and organizational basis authorizing active defensive security testing.
+                </p>
               </div>
 
               <div className="bg-slate-950/80 p-4 rounded-xl border border-slate-800 space-y-3">
@@ -939,7 +1103,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                     className="mt-0.5 rounded border-slate-700 text-cyan-500 focus:ring-0 bg-slate-900"
                   />
                   <div className="text-xs text-slate-300 leading-relaxed">
-                    I declare and certify that I hold explicit legal authorization and written consent from the application owner to perform defensive security assessments against this target URL.
+                    I declare and certify that I hold explicit legal authorization and written consent from the application owner or authorized bug bounty program to perform defensive security assessments against this target URL.
                   </div>
                 </label>
               </div>
@@ -961,13 +1125,18 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
 
               {/* Scroll-contained structured summary */}
               <div data-testid="wizard-step6-review" className="max-h-[50vh] overflow-y-auto space-y-2.5 pr-1 text-xs">
-                {/* 1. Engagement Name */}
-                <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
-                  <div className="text-[10px] uppercase font-mono text-slate-500">Engagement Name</div>
-                  <div className="text-sm font-bold text-slate-100 break-words mt-0.5">{formData.name}</div>
+                {/* 1. Engagement Name & Environment */}
+                <div className="bg-slate-950 p-3 rounded-lg border border-slate-800 flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-mono text-slate-500">Engagement Name</div>
+                    <div className="text-sm font-bold text-slate-100 break-words mt-0.5">{formData.name}</div>
+                  </div>
+                  <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800">
+                    {formData.environment}
+                  </span>
                 </div>
 
-                {/* 2. Assessment Description (Wrapped & Bounded) */}
+                {/* 2. Assessment Description */}
                 <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
                   <div className="text-[10px] uppercase font-mono text-slate-500">Assessment Purpose / Scope Notes</div>
                   <div className="text-xs text-slate-300 break-words max-h-24 overflow-y-auto mt-0.5 whitespace-pre-wrap leading-relaxed">
@@ -994,6 +1163,16 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* 3b. Additional Hostnames if present */}
+                {formData.additional_hostnames.trim() && (
+                  <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <div className="text-[10px] uppercase font-mono text-slate-500">Additional Authorized Hostnames</div>
+                    <div className="text-xs font-mono text-sky-300 break-all mt-0.5">
+                      {formData.additional_hostnames}
+                    </div>
+                  </div>
+                )}
 
                 {/* 4. Ports & Paths */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1039,7 +1218,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                     <div className="text-[10px] uppercase font-mono text-slate-500">Private-Network / Lab Mode</div>
                     <div className="text-xs font-mono mt-0.5">
                       {formData.allow_private_network ? (
-                        <span className="text-emerald-400 font-bold">Authorized (OWASP Juice Shop / Loopback)</span>
+                        <span className="text-emerald-400 font-bold">Authorized (Local Loopback / Private Lab Mode)</span>
                       ) : (
                         <span className="text-slate-400">Prohibited (RFC 1918 Blocked)</span>
                       )}
@@ -1049,7 +1228,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                     <div className="text-[10px] uppercase font-mono text-slate-500">Operator Authorization</div>
                     <div className="text-xs font-mono text-emerald-400 font-semibold flex items-center gap-1.5 mt-0.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span className="truncate">Certified by {formData.analyst_name}</span>
+                      <span className="truncate">{formData.analyst_name} ({formData.authorization_basis})</span>
                     </div>
                   </div>
                 </div>
@@ -1093,10 +1272,26 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
               type="text"
               value={analystName}
               onChange={(e) => setAnalystName(e.target.value)}
-              placeholder="e.g. Lead AppSec Auditor"
+              placeholder="e.g. Lead AppSec Auditor or analyst username"
               className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
               autoFocus
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-200 mb-1">
+              Authorization Basis / Scope Agreement
+            </label>
+            <select
+              value={authBasis}
+              onChange={(e) => setAuthBasis(e.target.value)}
+              className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:border-cyan-500 cursor-pointer"
+            >
+              <option value="Owner Consent">Owner Consent (Direct Written Consent)</option>
+              <option value="Bug Bounty Program">Bug Bounty Program (Public / Private Scope Agreement)</option>
+              <option value="Internal Security Audit">Internal Security Audit (Organization-Owned Application)</option>
+              <option value="Client Pentest Contract">Client Pentest Contract (Third-Party Assessment)</option>
+            </select>
           </div>
 
           <label className="flex items-start gap-3 p-3 bg-slate-950/60 rounded-lg border border-slate-800 cursor-pointer">
@@ -1107,9 +1302,65 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
               className="mt-0.5 rounded border-slate-700 text-cyan-500 focus:ring-0 bg-slate-900"
             />
             <span className="text-xs text-slate-300 leading-relaxed">
-              I certify that this target scope has been authorized for defensive security testing.
+              I certify that this target scope has been authorized for defensive security testing under the selected legal basis.
             </span>
           </label>
+        </div>
+      </ModalDialog>
+
+      {/* Deduplication Confirmation Modal */}
+      <ModalDialog
+        isOpen={showDeduplicateModal}
+        onClose={() => setShowDeduplicateModal(false)}
+        title="Deduplicate Redundant Target Scopes"
+        subtitle="Clean un-assessed pending duplicate targets while preserving primary assessment records."
+        maxWidth="lg"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <button
+              onClick={() => setShowDeduplicateModal(false)}
+              className="px-3.5 py-2 text-xs font-medium text-slate-400 hover:text-slate-200 rounded-lg cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleCleanDuplicates}
+              disabled={cleaningDuplicates || duplicatePendingEngagements.length === 0}
+              className="px-4 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{cleaningDuplicates ? 'Cleaning...' : `Clean ${duplicatePendingEngagements.length} Pending Duplicates`}</span>
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3 text-xs text-slate-300">
+          <p className="leading-relaxed">
+            The following <strong className="text-amber-300">{duplicatePendingEngagements.length}</strong> engagement(s) share identical destination URLs with existing primary records and are currently in <strong className="text-slate-200">Pending</strong> status with no historical findings:
+          </p>
+
+          <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+            {duplicatePendingEngagements.map((eng) => (
+              <div
+                key={eng.engagement_id}
+                className="p-2.5 bg-slate-950/80 border border-slate-800 rounded-lg flex items-center justify-between text-xs"
+              >
+                <div>
+                  <div className="font-semibold text-slate-200">{eng.name}</div>
+                  <div className="text-[10px] font-mono text-slate-400">
+                    {eng.target_definition.normalized_url} • Created {formatCardDate(eng.created_at)}
+                  </div>
+                </div>
+                <span className="text-[10px] font-mono text-amber-400 bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-800/60">
+                  #{eng.engagement_id.slice(0, 8)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-[11px] text-slate-400 italic">
+            Cleaning will safely remove these redundant pending records while retaining your primary active engagement and audit history.
+          </p>
         </div>
       </ModalDialog>
 

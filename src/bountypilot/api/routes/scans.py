@@ -55,6 +55,7 @@ def _run_scan_worker(
             allow_subdomains=t.allow_subdomains,
             allow_private_network=t.allow_private_network,
             allowed_ports=t.allowed_ports,
+            additional_hostnames=t.additional_hostnames,
         )
         net_limits = NetworkLimits(requests_per_second=rate_limit_rps)
         crawler_limits = CrawlerLimits(max_depth=max_depth, max_pages=max_pages)

@@ -10,6 +10,16 @@ class AuthorizationCreate(BaseModel):
 
     analyst_name: str = Field(..., min_length=2, description="Full name of authorized tester")
     confirmed: bool = Field(..., description="Explicit acknowledgement checkbox")
+    authorization_basis: str = Field(
+        default="Owner Consent",
+        description="Legal basis: Owner Consent, Bug Bounty Program, Internal Security Audit, Client Pentest Contract",
+    )
+    permitted_methods: list[str] = Field(
+        default_factory=lambda: ["passive_recon", "active_web", "api_probing"],
+        description="Permitted assessment methods",
+    )
+    starts_at: datetime | None = None
+    expires_at: datetime | None = None
 
 
 class AuthorizationRecordResponse(BaseModel):
@@ -20,6 +30,10 @@ class AuthorizationRecordResponse(BaseModel):
     target_summary: str
     acknowledged_at: datetime
     assertion_text: str
+    authorization_basis: str = "Owner Consent"
+    permitted_methods: list[str] = Field(default_factory=list)
+    starts_at: datetime | None = None
+    expires_at: datetime | None = None
 
 
 class TargetDefinitionResponse(BaseModel):
@@ -34,6 +48,8 @@ class TargetDefinitionResponse(BaseModel):
     allow_subdomains: bool
     allow_private_network: bool
     allowed_ports: list[int]
+    additional_hostnames: list[str] = Field(default_factory=list)
+    environment: str = "production"
 
 
 class TargetCreate(BaseModel):
@@ -43,7 +59,7 @@ class TargetCreate(BaseModel):
         ...,
         min_length=2,
         max_length=120,
-        description="Concise engagement name, e.g. 'OWASP Juice Shop Lab'",
+        description="Concise engagement name, e.g. 'Production Portal Assessment' or 'Internal API Scope'",
     )
     description: str = Field(
         default="",
@@ -57,13 +73,30 @@ class TargetCreate(BaseModel):
         default=False, description="Whether subdomains of target hostname are in scope"
     )
     allow_private_network: bool = Field(
-        default=False, description="Enable local/private IP testing (for Juice Shop/labs)"
+        default=False,
+        description="Enable local loopback and private network testing (for local development containers/labs)",
     )
     allowed_ports: list[int] = Field(
         default_factory=list, description="Additional permitted destination TCP ports"
     )
+    additional_hostnames: list[str] = Field(
+        default_factory=list,
+        description="Additional authorized hostnames or subdomains in scope",
+    )
+    environment: str = Field(
+        default="production",
+        description="Assessment environment: production, staging, development, or local-lab",
+    )
     analyst_name: str | None = Field(
         default=None, description="Optional immediate authorization acknowledgement"
+    )
+    authorization_basis: str = Field(
+        default="Owner Consent",
+        description="Legal basis: Owner Consent, Bug Bounty Program, Internal Security Audit, Client Pentest Contract",
+    )
+    permitted_methods: list[str] = Field(
+        default_factory=lambda: ["passive_recon", "active_web", "api_probing"],
+        description="Permitted assessment methods",
     )
 
     @field_validator("name")

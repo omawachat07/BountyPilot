@@ -39,6 +39,8 @@ def _to_target_response(eng: Engagement) -> TargetResponse:
         allow_subdomains=t.allow_subdomains,
         allow_private_network=t.allow_private_network,
         allowed_ports=t.allowed_ports,
+        additional_hostnames=t.additional_hostnames,
+        environment=t.environment,
     )
     auth_resp = None
     if eng.authorization:
@@ -48,6 +50,10 @@ def _to_target_response(eng: Engagement) -> TargetResponse:
             target_summary=eng.authorization.target_summary,
             acknowledged_at=eng.authorization.acknowledged_at,
             assertion_text=eng.authorization.assertion_text,
+            authorization_basis=eng.authorization.authorization_basis,
+            permitted_methods=eng.authorization.permitted_methods,
+            starts_at=eng.authorization.starts_at,
+            expires_at=eng.authorization.expires_at,
         )
 
     return TargetResponse(
@@ -113,6 +119,19 @@ def create_target(
     if norm.port not in ports:
         ports.append(norm.port)
 
+    # Validate additional hostnames for safe syntax and cloud metadata prohibition
+    sanitized_additional_hosts: list[str] = []
+    for host in payload.additional_hostnames:
+        h_clean = host.strip().lower()
+        if not h_clean:
+            continue
+        if is_cloud_metadata_hostname(h_clean):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Additional hostname '{h_clean}' matches cloud metadata and is forbidden.",
+            )
+        sanitized_additional_hosts.append(h_clean)
+
     target_def = TargetDefinition(
         raw_target=payload.raw_target.strip(),
         normalized_url=norm.url,
@@ -123,6 +142,8 @@ def create_target(
         allow_subdomains=payload.allow_subdomains,
         allow_private_network=payload.allow_private_network,
         allowed_ports=sorted(set(ports)),
+        additional_hostnames=sanitized_additional_hosts,
+        environment=payload.environment.strip().lower() or "production",
     )
 
     auth = None
@@ -130,6 +151,8 @@ def create_target(
         auth = AuthorizationRecord(
             analyst_name=payload.analyst_name.strip(),
             target_summary=norm.url,
+            authorization_basis=payload.authorization_basis,
+            permitted_methods=payload.permitted_methods,
         )
 
     eng = Engagement(
@@ -196,6 +219,10 @@ def authorize_target(
     auth_rec = AuthorizationRecord(
         analyst_name=payload.analyst_name.strip(),
         target_summary=eng.target_definition.normalized_url,
+        authorization_basis=payload.authorization_basis,
+        permitted_methods=payload.permitted_methods,
+        starts_at=payload.starts_at,
+        expires_at=payload.expires_at,
     )
     eng.authorization = auth_rec
     repo.save_engagement(eng)
@@ -204,8 +231,12 @@ def authorize_target(
         AuditEvent(
             engagement_id=eng.engagement_id,
             event_type=AuditEventType.AUTHORIZATION_RECORDED,
-            description=f"Explicit authorization recorded by '{payload.analyst_name}'.",
-            details={"analyst": payload.analyst_name},
+            description=f"Explicit authorization recorded by '{payload.analyst_name}' ({payload.authorization_basis}).",
+            details={
+                "analyst": payload.analyst_name,
+                "basis": payload.authorization_basis,
+                "methods": payload.permitted_methods,
+            },
         )
     )
 

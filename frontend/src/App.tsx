@@ -148,6 +148,8 @@ export const App: React.FC = () => {
               {currentView === 'dashboard' && (
                 <Dashboard
                   engagement={activeEngagement}
+                  engagements={engagements}
+                  onSelectEngagement={handleSelectEngagement}
                   findings={findings}
                   onNavigate={handleNavigate}
                   onSelectFinding={(f) => setSelectedFinding(f)}

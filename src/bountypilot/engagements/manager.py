@@ -138,6 +138,7 @@ class EngagementManager:
             allow_subdomains=target.allow_subdomains,
             allow_private_network=target.allow_private_network,
             allowed_ports=target.allowed_ports,
+            additional_hostnames=target.additional_hostnames,
             dns_resolver=dns_resolver,
         )
 

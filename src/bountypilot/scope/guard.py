@@ -39,11 +39,15 @@ class ScopeGuard:
         allow_private_network: bool = False,
         allowed_ports: list[int] | None = None,
         dns_resolver: DNSResolver | None = None,
+        additional_hostnames: list[str] | None = None,
     ) -> None:
         self.raw_target = target_url
         self.allow_subdomains = allow_subdomains
         self.allow_private_network = allow_private_network
         self.resolver = dns_resolver or StandardDNSResolver()
+        self.additional_hostnames = {
+            h.strip().lower() for h in (additional_hostnames or []) if h.strip()
+        }
 
         # Normalize primary target
         self.target = normalize_target_url(target_url)
@@ -69,12 +73,14 @@ class ScopeGuard:
         except ValueError:
             pass
 
-        if cand == target_host:
-            return True, f"Hostname '{cand}' matches primary target exactly."
+        if cand == target_host or cand in self.additional_hostnames:
+            return True, f"Hostname '{cand}' matches authorized target scope."
 
         if self.allow_subdomains:
-            if cand.endswith("." + target_host):
-                return True, f"Subdomain '{cand}' matches target domain '{target_host}'."
+            if cand.endswith("." + target_host) or any(
+                cand.endswith("." + h) for h in self.additional_hostnames
+            ):
+                return True, f"Subdomain '{cand}' matches authorized target domain scope."
             return (
                 False,
                 f"Hostname '{cand}' is not a subdomain of authorized target '{target_host}'.",

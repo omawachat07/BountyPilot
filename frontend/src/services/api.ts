@@ -30,7 +30,11 @@ export const api = {
     allow_subdomains: boolean;
     allow_private_network: boolean;
     allowed_ports: number[];
+    additional_hostnames?: string[];
+    environment?: string;
     analyst_name?: string;
+    authorization_basis?: string;
+    permitted_methods?: string[];
   }): Promise<Engagement> {
     const res = await fetch(`${API_BASE}/targets`, {
       method: 'POST',
@@ -44,11 +48,21 @@ export const api = {
     return res.json();
   },
 
-  async authorizeTarget(engagementId: string, analystName: string): Promise<Engagement> {
+  async authorizeTarget(
+    engagementId: string,
+    analystName: string,
+    authorizationBasis: string = 'Owner Consent',
+    permittedMethods: string[] = ['passive_recon', 'active_web', 'api_probing']
+  ): Promise<Engagement> {
     const res = await fetch(`${API_BASE}/targets/${engagementId}/authorize`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ analyst_name: analystName, confirmed: true }),
+      body: JSON.stringify({
+        analyst_name: analystName,
+        confirmed: true,
+        authorization_basis: authorizationBasis,
+        permitted_methods: permittedMethods,
+      }),
     });
     if (!res.ok) {
       const msg = await parseErrorResponse(res, 'Authorization failed');

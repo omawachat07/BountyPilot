@@ -322,49 +322,70 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkbench }) =
         </div>
       </section>
 
-      {/* 7. OWASP Juice Shop Lab Guide */}
-      <section id="juice-shop" className="py-20 px-4 md:px-8 border-t border-slate-800">
-        <div className="max-w-4xl mx-auto">
-          <div className="inline-block px-3 py-1 rounded-full bg-cyan-950/40 border border-cyan-800/50 text-cyan-400 text-xs font-mono mb-3">
-            CONTROLLED TESTING LAB
+      {/* 7. Target Scope Flexibility: Cloud Web Apps to Local Testing Profiles */}
+      <section id="target-flexibility" className="py-20 px-4 md:px-8 border-t border-slate-800">
+        <div className="max-w-5xl mx-auto space-y-8">
+          <div className="text-center max-w-2xl mx-auto space-y-3">
+            <div className="inline-block px-3 py-1 rounded-full bg-cyan-950/40 border border-cyan-800/50 text-cyan-400 text-xs font-mono">
+              TARGET AGNOSTIC ARCHITECTURE
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-100">
+              Target Scope Flexibility: From Cloud Web Apps to Local Testing Profiles
+            </h2>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              BountyPilot evaluates any authorized web target — production customer portals, staging APIs, microservices, or offline educational fixtures like OWASP Juice Shop — governed by explicit ScopeGuard policies.
+            </p>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-bold text-slate-100 mb-3">Testing with OWASP Juice Shop</h2>
-          <p className="text-sm text-slate-400 mb-8 leading-relaxed">
-            OWASP Juice Shop is the industry benchmark for web application security education. BountyPilot provides out-of-the-box support for assessing Juice Shop in local lab mode.
-          </p>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 font-mono text-xs space-y-6">
-            <div>
-              <div className="text-slate-300 font-semibold mb-2 flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-slate-800 text-cyan-400 flex items-center justify-center text-[10px]">1</span>
-                <span>Start OWASP Juice Shop locally</span>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Card 1: Cloud & Production Targets */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono font-bold text-cyan-400 bg-cyan-950/80 border border-cyan-800 px-2.5 py-1 rounded">
+                  ENTERPRISE & CLOUD SCOPE
+                </span>
+                <span className="text-xs font-mono text-slate-400">Environment: Production / Staging</span>
               </div>
-              <div className="bg-slate-950 p-3.5 rounded-lg border border-slate-800 text-emerald-400 select-all overflow-x-auto">
-                docker run --rm -p 3000:3000 bkimminich/juice-shop:v17.1.1
-              </div>
-            </div>
 
-            <div>
-              <div className="text-slate-300 font-semibold mb-2 flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-slate-800 text-cyan-400 flex items-center justify-center text-[10px]">2</span>
-                <span>Configure target scope in BountyPilot Workbench</span>
-              </div>
-              <div className="bg-slate-950 p-4 rounded-lg border border-slate-800 text-slate-300 space-y-1.5 font-sans text-xs">
-                <div>&bull; <strong>Target URL:</strong> <code className="text-cyan-400 font-mono">http://127.0.0.1:3000/</code></div>
-                <div>&bull; <strong>Allow Private Network:</strong> <span className="text-emerald-400 font-bold">Enabled</span> (permits loopback lab access)</div>
-                <div>&bull; <strong>Allowed Ports:</strong> <code className="text-cyan-400 font-mono">3000</code></div>
-                <div>&bull; <strong>Subdomains:</strong> Disabled (exact host only)</div>
-              </div>
-            </div>
-
-            <div>
-              <div className="text-slate-300 font-semibold mb-2 flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-slate-800 text-cyan-400 flex items-center justify-center text-[10px]">3</span>
-                <span>Execute assessment & verify findings</span>
-              </div>
-              <p className="text-slate-400 font-sans text-xs leading-relaxed">
-                BountyPilot discovers the version API, score board, product search, and directory listings, flags missing Content-Security-Policy and X-Frame-Options, and provides reproduction commands.
+              <h3 className="text-base font-bold text-slate-100">
+                Production Web Portals & Microservices
+              </h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Configure authorized internet-facing hostnames, multiple domain aliases, custom HTTPS ports, and wildcard subdomain allowances. ScopeGuard blocks cloud metadata egress (<code>169.254.169.254</code>) and throttles request rates to protect production stability.
               </p>
+
+              <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 font-mono text-[11px] text-slate-300 space-y-1">
+                <div>&bull; <strong>Target URL:</strong> <code className="text-cyan-400">https://app.target-corp.com:8443</code></div>
+                <div>&bull; <strong>Additional Hosts:</strong> <code className="text-slate-200">api.target-corp.com, auth.target-corp.com</code></div>
+                <div>&bull; <strong>Allowed Ports:</strong> <code className="text-cyan-400">443, 8443</code></div>
+                <div>&bull; <strong>Subdomain Policy:</strong> Permitted (*.target-corp.com)</div>
+                <div>&bull; <strong>Profiles:</strong> Passive Recon, Standard Web, API Security, Deep Authorized</div>
+              </div>
+            </div>
+
+            {/* Card 2: Local Security Labs & Fixtures */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800 px-2.5 py-1 rounded">
+                  OPTIONAL LOCAL LAB PROFILE
+                </span>
+                <span className="text-xs font-mono text-slate-400">Environment: Local Lab / Dev</span>
+              </div>
+
+              <h3 className="text-base font-bold text-slate-100">
+                Local Training Fixtures (e.g. OWASP Juice Shop)
+              </h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Security students and researchers can evaluate local Docker containers or testbeds (Juice Shop, DVWA, WebGoat) using the dedicated Local Security Lab profile with explicit private loopback permissions.
+              </p>
+
+              <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 font-mono text-[11px] text-slate-300 space-y-1">
+                <div>&bull; <strong>Target URL:</strong> <code className="text-emerald-400">http://127.0.0.1:3000</code></div>
+                <div>&bull; <strong>Private Network Exception:</strong> <span className="text-emerald-400 font-bold">Enabled</span> (Loopback permitted)</div>
+                <div>&bull; <strong>Allowed Ports:</strong> <code className="text-emerald-400">3000, 8080, 18080</code></div>
+                <div>&bull; <strong>Docker Runner:</strong> <code className="text-slate-400">docker run --rm -p 3000:3000 bkimminich/juice-shop</code></div>
+                <div>&bull; <strong>Profiles:</strong> Local Security Lab, Fast Fixture Crawl, Immediate Retest</div>
+              </div>
             </div>
           </div>
         </div>
@@ -477,7 +498,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkbench }) =
         <div className="flex items-center gap-6">
           <button onClick={onLaunchWorkbench} className="hover:text-cyan-400 transition-colors">Workbench</button>
           <a href="#scope-guard" className="hover:text-cyan-400 transition-colors">ScopeGuard</a>
-          <a href="#juice-shop" className="hover:text-cyan-400 transition-colors">Juice Shop Lab</a>
+          <a href="#target-flexibility" className="hover:text-cyan-400 transition-colors">Target Scope Flexibility</a>
           <a href="#faq" className="hover:text-cyan-400 transition-colors">FAQ</a>
         </div>
       </footer>

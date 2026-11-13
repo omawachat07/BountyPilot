@@ -58,6 +58,34 @@ class Database:
                 cur.execute("ALTER TABLE findings ADD COLUMN owasp_category TEXT;")
             if "wstg_id" not in finding_cols:
                 cur.execute("ALTER TABLE findings ADD COLUMN wstg_id TEXT;")
+
+            # Migration v4: Ensure targets table has additional_hostnames_json and environment
+            cur.execute("PRAGMA table_info(targets);")
+            target_cols = [row[1] for row in cur.fetchall()]
+            if "additional_hostnames_json" not in target_cols:
+                cur.execute(
+                    "ALTER TABLE targets ADD COLUMN additional_hostnames_json TEXT NOT NULL DEFAULT '[]';"
+                )
+            if "environment" not in target_cols:
+                cur.execute(
+                    "ALTER TABLE targets ADD COLUMN environment TEXT NOT NULL DEFAULT 'production';"
+                )
+
+            # Migration v4: Ensure authorization_records has basis, permitted methods, and time bounds
+            cur.execute("PRAGMA table_info(authorization_records);")
+            auth_cols = [row[1] for row in cur.fetchall()]
+            if "authorization_basis" not in auth_cols:
+                cur.execute(
+                    "ALTER TABLE authorization_records ADD COLUMN authorization_basis TEXT NOT NULL DEFAULT 'Owner Consent';"
+                )
+            if "permitted_methods_json" not in auth_cols:
+                cur.execute(
+                    "ALTER TABLE authorization_records ADD COLUMN permitted_methods_json TEXT NOT NULL DEFAULT '[\"passive_recon\", \"active_web\", \"api_probing\"]';"
+                )
+            if "starts_at" not in auth_cols:
+                cur.execute("ALTER TABLE authorization_records ADD COLUMN starts_at TEXT;")
+            if "expires_at" not in auth_cols:
+                cur.execute("ALTER TABLE authorization_records ADD COLUMN expires_at TEXT;")
             self.conn.commit()
             self._schema_initialized = True
         except Exception as exc:

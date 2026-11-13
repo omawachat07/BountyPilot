@@ -161,10 +161,10 @@ def test_wizard_step_navigation_and_field_preservation(live_server: str):
         assert review_panel.get_by_text("GET, HEAD, OPTIONS").is_visible()
 
         # 6. Lab Mode
-        assert review_panel.get_by_text("Authorized (OWASP Juice Shop / Loopback)").is_visible()
+        assert review_panel.get_by_text("Authorized (Local Loopback / Private Lab Mode)").is_visible()
 
         # 7. Operator Authorization
-        assert review_panel.get_by_text(f"Certified by {analyst_name}").is_visible()
+        assert review_panel.get_by_text(f"{analyst_name}").is_visible()
 
         # Test Backwards Navigation to verify no state loss
         prev_btn = page.locator("[data-testid='wizard-prev-btn']")

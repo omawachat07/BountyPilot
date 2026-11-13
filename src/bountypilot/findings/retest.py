@@ -192,6 +192,7 @@ class RetestEngine:
             allow_subdomains=t.allow_subdomains,
             allow_private_network=t.allow_private_network,
             allowed_ports=t.allowed_ports,
+            additional_hostnames=t.additional_hostnames,
             dns_resolver=self.dns_resolver,
         )
 

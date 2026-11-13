@@ -1,6 +1,6 @@
 """SQLite database schema definitions and version management."""
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 CREATE_SCHEMA_SQL = """
 PRAGMA foreign_keys = ON;
@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS targets (
     allow_subdomains INTEGER NOT NULL DEFAULT 0,
     allow_private_network INTEGER NOT NULL DEFAULT 0,
     allowed_ports_json TEXT NOT NULL DEFAULT '[]',
+    additional_hostnames_json TEXT NOT NULL DEFAULT '[]',
+    environment TEXT NOT NULL DEFAULT 'production',
     FOREIGN KEY(engagement_id) REFERENCES engagements(engagement_id) ON DELETE CASCADE
 );
 
@@ -40,6 +42,10 @@ CREATE TABLE IF NOT EXISTS authorization_records (
     target_summary TEXT NOT NULL,
     acknowledged_at TEXT NOT NULL,
     assertion_text TEXT NOT NULL,
+    authorization_basis TEXT NOT NULL DEFAULT 'Owner Consent',
+    permitted_methods_json TEXT NOT NULL DEFAULT '["passive_recon", "active_web", "api_probing"]',
+    starts_at TEXT,
+    expires_at TEXT,
     FOREIGN KEY(engagement_id) REFERENCES engagements(engagement_id) ON DELETE CASCADE
 );
 

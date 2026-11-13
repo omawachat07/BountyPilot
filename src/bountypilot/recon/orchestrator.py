@@ -64,6 +64,7 @@ class ReconOrchestrator:
             allow_subdomains=self.target.allow_subdomains,
             allow_private_network=self.target.allow_private_network,
             allowed_ports=self.target.allowed_ports or [self.target.port],
+            additional_hostnames=self.target.additional_hostnames,
         )
 
         # HTTP Client

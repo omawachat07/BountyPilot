@@ -1,5 +1,6 @@
 """Repository layer providing parameterized CRUD operations for all entities."""
 
+import contextlib
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -66,8 +67,9 @@ class Repository:
                 """
                 INSERT INTO targets (
                     engagement_id, raw_target, normalized_url, scheme, hostname,
-                    port, path, allow_subdomains, allow_private_network, allowed_ports_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    port, path, allow_subdomains, allow_private_network, allowed_ports_json,
+                    additional_hostnames_json, environment
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(engagement_id) DO UPDATE SET
                     raw_target = excluded.raw_target,
                     normalized_url = excluded.normalized_url,
@@ -77,7 +79,9 @@ class Repository:
                     path = excluded.path,
                     allow_subdomains = excluded.allow_subdomains,
                     allow_private_network = excluded.allow_private_network,
-                    allowed_ports_json = excluded.allowed_ports_json;
+                    allowed_ports_json = excluded.allowed_ports_json,
+                    additional_hostnames_json = excluded.additional_hostnames_json,
+                    environment = excluded.environment;
                 """,
                 (
                     engagement.engagement_id,
@@ -90,6 +94,8 @@ class Repository:
                     1 if t.allow_subdomains else 0,
                     1 if t.allow_private_network else 0,
                     json.dumps(t.allowed_ports),
+                    json.dumps(t.additional_hostnames),
+                    t.environment,
                 ),
             )
             if engagement.authorization:
@@ -97,13 +103,18 @@ class Repository:
                 cur.execute(
                     """
                     INSERT INTO authorization_records (
-                        record_id, engagement_id, analyst_name, target_summary, acknowledged_at, assertion_text
-                    ) VALUES (?, ?, ?, ?, ?, ?)
+                        record_id, engagement_id, analyst_name, target_summary, acknowledged_at, assertion_text,
+                        authorization_basis, permitted_methods_json, starts_at, expires_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(engagement_id) DO UPDATE SET
                         analyst_name = excluded.analyst_name,
                         target_summary = excluded.target_summary,
                         acknowledged_at = excluded.acknowledged_at,
-                        assertion_text = excluded.assertion_text;
+                        assertion_text = excluded.assertion_text,
+                        authorization_basis = excluded.authorization_basis,
+                        permitted_methods_json = excluded.permitted_methods_json,
+                        starts_at = excluded.starts_at,
+                        expires_at = excluded.expires_at;
                     """,
                     (
                         auth.record_id,
@@ -112,6 +123,10 @@ class Repository:
                         auth.target_summary,
                         auth.acknowledged_at.isoformat(),
                         auth.assertion_text,
+                        auth.authorization_basis,
+                        json.dumps(auth.permitted_methods),
+                        auth.starts_at.isoformat() if auth.starts_at else None,
+                        auth.expires_at.isoformat() if auth.expires_at else None,
                     ),
                 )
 
@@ -136,6 +151,14 @@ class Repository:
                 f"Target definition missing for engagement '{engagement_id}'."
             )
 
+        t_keys = t_row.keys()
+        additional_hosts: list[str] = []
+        if "additional_hostnames_json" in t_keys and t_row["additional_hostnames_json"]:
+            with contextlib.suppress(Exception):
+                additional_hosts = json.loads(t_row["additional_hostnames_json"])
+
+        environment = t_row["environment"] if "environment" in t_keys else "production"
+
         target_def = TargetDefinition(
             raw_target=t_row["raw_target"],
             normalized_url=t_row["normalized_url"],
@@ -146,6 +169,8 @@ class Repository:
             allow_subdomains=bool(t_row["allow_subdomains"]),
             allow_private_network=bool(t_row["allow_private_network"]),
             allowed_ports=json.loads(t_row["allowed_ports_json"]),
+            additional_hostnames=additional_hosts,
+            environment=environment,
         )
 
         cur.execute(
@@ -154,12 +179,36 @@ class Repository:
         auth_row = cur.fetchone()
         auth: AuthorizationRecord | None = None
         if auth_row:
+            a_keys = auth_row.keys()
+            auth_basis = (
+                auth_row["authorization_basis"] if "authorization_basis" in a_keys else "Owner Consent"
+            )
+            permitted_methods = ["passive_recon", "active_web", "api_probing"]
+            if "permitted_methods_json" in a_keys and auth_row["permitted_methods_json"]:
+                with contextlib.suppress(Exception):
+                    permitted_methods = json.loads(auth_row["permitted_methods_json"])
+
+            starts_at = (
+                datetime.fromisoformat(auth_row["starts_at"])
+                if "starts_at" in a_keys and auth_row["starts_at"]
+                else None
+            )
+            expires_at = (
+                datetime.fromisoformat(auth_row["expires_at"])
+                if "expires_at" in a_keys and auth_row["expires_at"]
+                else None
+            )
+
             auth = AuthorizationRecord(
                 record_id=auth_row["record_id"],
                 analyst_name=auth_row["analyst_name"],
                 target_summary=auth_row["target_summary"],
                 acknowledged_at=datetime.fromisoformat(auth_row["acknowledged_at"]),
                 assertion_text=auth_row["assertion_text"],
+                authorization_basis=auth_basis,
+                permitted_methods=permitted_methods,
+                starts_at=starts_at,
+                expires_at=expires_at,
             )
 
         row_keys = row.keys()

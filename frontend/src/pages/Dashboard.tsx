@@ -15,8 +15,12 @@ import {
   ExternalLink,
   ChevronRight,
   Plus,
+  Cpu,
+  ChevronDown,
+  Globe,
+  Compass,
 } from 'lucide-react';
-import { Engagement, Finding, EndpointRecord } from '../types';
+import { Engagement, Finding, EndpointRecord, AdapterStatus } from '../types';
 import { SeverityBadge } from '../components/SeverityBadge';
 import { Tooltip, DropdownMenu } from '../components/floating';
 import { BrandLogo } from '../components/BrandLogo';
@@ -24,6 +28,8 @@ import { api } from '../services/api';
 
 interface DashboardProps {
   engagement: Engagement | null;
+  engagements?: Engagement[];
+  onSelectEngagement?: (id: string) => void;
   findings: Finding[];
   onNavigate: (view: string) => void;
   onSelectFinding: (finding: Finding) => void;
@@ -31,6 +37,8 @@ interface DashboardProps {
 
 export const Dashboard: React.FC<DashboardProps> = ({
   engagement,
+  engagements = [],
+  onSelectEngagement,
   findings,
   onNavigate,
   onSelectFinding,
@@ -38,6 +46,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [endpoints, setEndpoints] = useState<EndpointRecord[]>([]);
   const [scanHistory, setScanHistory] = useState<any[]>([]);
   const [loadingExtras, setLoadingExtras] = useState(false);
+  const [adapterStatuses, setAdapterStatuses] = useState<AdapterStatus[]>([]);
+
+  useEffect(() => {
+    api.getAdapterStatuses().then(setAdapterStatuses).catch((e) => console.error(e));
+  }, []);
 
   useEffect(() => {
     if (!engagement) return;
@@ -84,6 +97,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
       })
     : '';
 
+  const totalRegisteredEngagements = engagements.length;
+  const authorizedEngagementsCount = engagements.filter((e) => e.is_authorized).length;
+
   // If no target exists at all, display a designed onboarding walkthrough
   if (!engagement) {
     return (
@@ -105,7 +121,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div className="text-xs font-mono text-cyan-400 font-bold mb-2">STEP 1</div>
             <h4 className="text-sm font-semibold text-slate-200 mb-1">Define Target Scope</h4>
             <p className="text-xs text-slate-400">
-              Provide the target URL (e.g. <code>http://127.0.0.1:3000</code>), port boundaries, and subdomain permissions.
+              Provide any authorized target URL (e.g. <code>https://app.example.com</code> or local lab profile), port boundaries, and subdomain permissions.
             </p>
           </div>
 
@@ -113,7 +129,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div className="text-xs font-mono text-emerald-400 font-bold mb-2">STEP 2</div>
             <h4 className="text-sm font-semibold text-slate-200 mb-1">Operator Authorization</h4>
             <p className="text-xs text-slate-400">
-              Sign the operator assertion record with your analyst credentials to authorize ScopeGuard request dispatch.
+              Sign the operator assertion record with your analyst credentials and legal authorization basis to unlock ScopeGuard request dispatch.
             </p>
           </div>
 
@@ -121,7 +137,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div className="text-xs font-mono text-sky-400 font-bold mb-2">STEP 3</div>
             <h4 className="text-sm font-semibold text-slate-200 mb-1">Execute Assessment</h4>
             <p className="text-xs text-slate-400">
-              Run bounded crawling and 24 defense analyzers to capture verified findings and sanitized evidence diffs.
+              Run dual-engine bounded crawling and 24 defense analyzers to capture verified findings and sanitized evidence diffs.
             </p>
           </div>
         </div>
@@ -141,13 +157,61 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6">
+      {/* Cross-Engagement System Bar */}
+      {totalRegisteredEngagements > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-900/90 border border-slate-800 rounded-xl text-xs font-mono">
+          <div className="flex items-center gap-3 text-slate-400">
+            <span className="flex items-center gap-1.5 text-slate-300">
+              <Globe className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Workspace Overview:</span>
+            </span>
+            <span>
+              <strong>{totalRegisteredEngagements}</strong> Targets Registered
+            </span>
+            <span>&bull;</span>
+            <span className="text-emerald-400">
+              <strong>{authorizedEngagementsCount}</strong> Authorized
+            </span>
+          </div>
+
+          {/* Target Switcher Dropdown */}
+          {onSelectEngagement && (
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400">Switch Target:</span>
+              <select
+                value={engagement.engagement_id}
+                onChange={(e) => onSelectEngagement(e.target.value)}
+                className="bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded px-2.5 py-1 focus:ring-1 focus:ring-cyan-500 cursor-pointer"
+              >
+                {engagements.map((eng) => (
+                  <option key={eng.engagement_id} value={eng.engagement_id}>
+                    {eng.name} ({eng.target_definition.hostname})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 1. Scope Context Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 md:p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="space-y-1.5 min-w-0">
+        <div className="space-y-1.5 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <BrandLogo size="mark-only" />
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
               SELECTED ASSESSMENT TARGET
+            </span>
+            <span className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded border uppercase font-bold ${
+              (engagement.target_definition.environment || 'production') === 'production'
+                ? 'bg-rose-950/60 text-rose-300 border-rose-800/80'
+                : (engagement.target_definition.environment || 'production') === 'staging'
+                ? 'bg-amber-950/60 text-amber-300 border-amber-800/80'
+                : (engagement.target_definition.environment || 'production') === 'local-lab'
+                ? 'bg-cyan-950/60 text-cyan-300 border-cyan-800/80'
+                : 'bg-blue-950/60 text-blue-300 border-blue-800/80'
+            }`}>
+              {engagement.target_definition.environment || 'production'}
             </span>
             {engagement.is_authorized ? (
               <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 px-2.5 py-0.5 rounded-full">
@@ -177,7 +241,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </code>
           </h1>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400 pt-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400 pt-1 font-mono">
             <span>
               Subdomains: <strong className="text-slate-300">{engagement.target_definition.allow_subdomains ? 'Permitted' : 'Strict'}</strong>
             </span>
@@ -187,10 +251,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </span>
             <span>&bull;</span>
             <span>
+              Basis: <strong className="text-slate-300">{engagement.authorization?.authorization_basis || 'Owner Consent'}</strong>
+            </span>
+            <span>&bull;</span>
+            <span>
               Lab Mode: <strong className={engagement.target_definition.allow_private_network ? 'text-emerald-400' : 'text-slate-300'}>
                 {engagement.target_definition.allow_private_network ? 'Enabled (Local Loopback)' : 'Disabled'}
               </strong>
             </span>
+            {engagement.target_definition.additional_hostnames && engagement.target_definition.additional_hostnames.length > 0 && (
+              <>
+                <span>&bull;</span>
+                <span>
+                  Additional Hosts: <strong className="text-slate-300">{engagement.target_definition.additional_hostnames.join(', ')}</strong>
+                </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -457,6 +533,49 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Engine & Pluggable Tool Status Card */}
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+              <h3 className="text-xs font-mono uppercase font-bold text-slate-200 tracking-wider flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-emerald-400" />
+                Assessment Engines
+              </h3>
+              <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800 px-1.5 py-0.5 rounded font-bold">
+                Dual-Engine
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              <div className="p-2.5 bg-slate-950/80 border border-emerald-800/60 rounded-lg text-xs flex items-center justify-between">
+                <div>
+                  <div className="font-semibold text-slate-200 text-[11px]">Native Python Engine</div>
+                  <div className="text-[10px] text-slate-500">HTTP, DNS, TLS, WSTG v4.2</div>
+                </div>
+                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950 border border-emerald-800 px-1.5 py-0.5 rounded font-bold">
+                  ACTIVE
+                </span>
+              </div>
+
+              {adapterStatuses.map((adapter) => (
+                <div
+                  key={adapter.name}
+                  className="p-2 bg-slate-950/40 border border-slate-800/80 rounded-lg text-xs flex items-center justify-between"
+                >
+                  <div className="text-[11px] text-slate-300 font-medium">{adapter.display_name}</div>
+                  <span
+                    className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                      adapter.available
+                        ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/80 font-bold'
+                        : 'bg-slate-900 text-slate-400 border-slate-800'
+                    }`}
+                  >
+                    {adapter.available ? (adapter.version ? `v${adapter.version}` : 'READY') : 'FALLBACK'}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

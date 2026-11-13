@@ -8,6 +8,8 @@ export interface TargetDefinition {
   allow_subdomains: boolean;
   allow_private_network: boolean;
   allowed_ports: number[];
+  additional_hostnames?: string[];
+  environment?: 'production' | 'staging' | 'development' | 'local-lab' | string;
 }
 
 export interface AuthorizationRecord {
@@ -16,6 +18,10 @@ export interface AuthorizationRecord {
   target_summary: string;
   acknowledged_at: string;
   assertion_text: string;
+  authorization_basis?: string;
+  permitted_methods?: string[];
+  starts_at?: string | null;
+  expires_at?: string | null;
 }
 
 export interface Engagement {

@@ -67,7 +67,7 @@ def test_public_and_workbench_ui_flow(live_server: str, tmp_path: object):
 
         # 4. Verify Landing Page features
         assert page.get_by_text("DEFENSIVE APPSEC PLATFORM").first.is_visible()
-        assert page.get_by_text("Testing with OWASP Juice Shop").first.is_visible()
+        assert page.get_by_text("Target Scope Flexibility").first.is_visible()
 
         # Click CTA to enter Workbench
         workbench_cta = page.get_by_role("button", name="Launch Security Workbench").first
