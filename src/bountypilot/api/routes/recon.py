@@ -11,12 +11,8 @@ from bountypilot.api.schemas.auth import UserResponse
 from bountypilot.api.security import get_current_analyst, rate_limit_guard
 from bountypilot.core.exceptions import AuthorizationError, RecordNotFoundError, ScopeError
 from bountypilot.recon.adapters import (
-    DnsxAdapter,
-    HttpxCliAdapter,
-    NaabuAdapter,
-    NucleiAdapter,
-    SubfinderAdapter,
-    ZapAdapter,
+    AdapterSecurityEnforcer,
+    ToolRegistry,
 )
 from bountypilot.recon.models import ReconSummary
 from bountypilot.recon.orchestrator import ReconOrchestrator
@@ -45,9 +41,33 @@ class AdapterStatusResponse(BaseModel):
     """Availability status of external security CLI tools."""
 
     name: str
+    display_name: str
     available: bool
+    version: str | None = None
     path: str | None = None
+    supported_versions: str = ""
+    is_optional: bool = True
     reason: str
+
+
+class ToolRunRequest(BaseModel):
+    """Execution parameters for invoking a specific security tool adapter."""
+
+    ports: list[int] | None = None
+    rate_limit: float = 15.0
+    timeout: float = 60.0
+
+
+class ToolRunResponse(BaseModel):
+    """Execution summary of an external tool run."""
+
+    tool: str
+    status: str
+    target: str
+    exit_code: int | None
+    duration_seconds: float
+    items_count: int
+    error_message: str | None = None
 
 
 @router.get("/adapters/status", response_model=list[AdapterStatusResponse])
@@ -55,26 +75,109 @@ def get_adapters_status(
     _current_user: UserResponse = Depends(get_current_analyst),
 ) -> list[dict[str, Any]]:
     """
-    Check availability of external CLI adapters (subfinder, dnsx, httpx, naabu, nuclei).
+    Check availability and detected versions of external CLI adapters.
     Reports whether external binaries are present or native Python engines will be used.
     """
-    adapters = [
-        SubfinderAdapter(),
-        DnsxAdapter(),
-        HttpxCliAdapter(),
-        NaabuAdapter(),
-        NucleiAdapter(),
-        ZapAdapter(),
-    ]
+    statuses = ToolRegistry.get_statuses()
     return [
         {
-            "name": a.binary_name,
-            "available": a.check_availability().available,
-            "path": a.check_availability().path,
-            "reason": a.check_availability().reason,
+            "name": s.name,
+            "display_name": s.display_name,
+            "available": s.available,
+            "version": s.version,
+            "path": s.path,
+            "supported_versions": s.supported_versions,
+            "is_optional": s.is_optional,
+            "reason": s.reason,
         }
-        for a in adapters
+        for s in statuses
     ]
+
+
+@router.post("/{engagement_id}/tools/{tool_name}/run", response_model=ToolRunResponse)
+def run_tool_adapter(
+    engagement_id: str,
+    tool_name: str,
+    payload: ToolRunRequest,
+    repo: Repository = Depends(get_repository),
+    _current_user: UserResponse = Depends(get_current_analyst),
+    _rate_guard: None = Depends(rate_limit_guard),
+) -> ToolRunResponse:
+    """
+    Execute a specific security tool adapter against an authorized engagement target.
+    All executions are strictly gated by ScopeGuard and AdapterSecurityEnforcer.
+    """
+    try:
+        engagement = repo.get_engagement(engagement_id)
+    except RecordNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Engagement '{engagement_id}' not found.",
+        ) from exc
+
+    adapter = ToolRegistry.get_adapter(tool_name)
+    if not adapter:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Unknown tool adapter '{tool_name}'. Available: nuclei, subfinder, dnsx, httpx, naabu, zap.",
+        )
+
+    t = engagement.target_definition
+    from bountypilot.scope.guard import ScopeGuard
+
+    scope_guard = ScopeGuard(
+        target_url=t.normalized_url,
+        allow_subdomains=t.allow_subdomains,
+        allow_private_network=t.allow_private_network,
+        allowed_ports=t.allowed_ports or [t.port],
+    )
+
+    # Mandatory security & scope enforcement
+    AdapterSecurityEnforcer.validate_adapter_execution(
+        engagement=engagement,
+        target_input=t.normalized_url,
+        scope_guard=scope_guard,
+        ports=payload.ports,
+    )
+
+    # Execute tool with sanitized parameters
+    target_arg = t.hostname if tool_name in ("subfinder", "dnsx", "naabu") else t.normalized_url
+    res = adapter.run(
+        target=target_arg,
+        engagement_id=engagement_id,
+        scope_guard=scope_guard,
+        ports=payload.ports,
+        rate_limit=payload.rate_limit,
+        timeout=payload.timeout,
+    )
+
+    # Persist normalized records based on tool type
+    items_count = 0
+    if "findings" in res.metadata and res.metadata["findings"]:
+        repo.save_findings(res.metadata["findings"])
+        items_count = len(res.metadata["findings"])
+    elif "assets" in res.metadata and res.metadata["assets"]:
+        repo.save_discovered_assets(res.metadata["assets"])
+        items_count = len(res.metadata["assets"])
+    elif "records" in res.metadata and res.metadata["records"]:
+        repo.save_dns_records(res.metadata["records"])
+        items_count = len(res.metadata["records"])
+    elif "ports" in res.metadata and res.metadata["ports"]:
+        repo.save_port_services(res.metadata["ports"])
+        items_count = len(res.metadata["ports"])
+    elif "technologies" in res.metadata and res.metadata["technologies"]:
+        repo.save_technology_fingerprints(res.metadata["technologies"])
+        items_count = len(res.metadata["technologies"])
+
+    return ToolRunResponse(
+        tool=res.tool_name,
+        status=res.status.value,
+        target=res.target,
+        exit_code=res.exit_code,
+        duration_seconds=res.duration_seconds,
+        items_count=items_count,
+        error_message=res.error_message,
+    )
 
 
 @router.get("/{engagement_id}", response_model=ReconSummary)

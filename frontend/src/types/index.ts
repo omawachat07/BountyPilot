@@ -134,3 +134,24 @@ export interface SystemSettings {
   cloud_metadata_blocked: string[];
   redacted_headers: string[];
 }
+
+export interface AdapterStatus {
+  name: string;
+  display_name: string;
+  available: boolean;
+  version: string | null;
+  path: string | null;
+  supported_versions: string;
+  is_optional: boolean;
+  reason: string;
+}
+
+export interface ToolRunResult {
+  tool: string;
+  status: string;
+  target: string;
+  exit_code: number | null;
+  duration_seconds: number;
+  items_count: number;
+  error_message: string | null;
+}

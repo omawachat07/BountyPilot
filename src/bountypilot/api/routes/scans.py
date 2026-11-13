@@ -16,6 +16,7 @@ from bountypilot.core.models import AuditEvent
 from bountypilot.crawler.crawler import BoundedCrawler
 from bountypilot.findings.correlator import FindingCorrelator
 from bountypilot.network.client import GuardedHttpClient
+from bountypilot.recon.adapters import NucleiAdapter
 from bountypilot.scope.guard import ScopeGuard
 from bountypilot.storage.repository import Repository
 
@@ -104,6 +105,22 @@ def _run_scan_worker(
                 engagement_id=engagement_id,
                 raw_findings=result.raw_findings,
             )
+
+            # Optional Nuclei vulnerability scan augmentation if available
+            nuclei_adapter = NucleiAdapter()
+            if nuclei_adapter.is_available:
+                try:
+                    nuclei_res = nuclei_adapter.run(
+                        target=t.normalized_url,
+                        engagement_id=engagement_id,
+                        cancel_event=_cancel_requested,
+                    )
+                    nuclei_findings = nuclei_res.metadata.get("findings", [])
+                    if nuclei_findings:
+                        findings.extend(nuclei_findings)
+                except Exception:
+                    pass
+
             repo.save_findings(findings)
 
             eng.status = AssessmentStatus.COMPLETED

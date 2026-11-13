@@ -8,6 +8,12 @@ from bountypilot.core.exceptions import AuthorizationError
 from bountypilot.core.models import AuditEvent
 from bountypilot.engagements.models import Engagement
 from bountypilot.network.client import GuardedHttpClient
+from bountypilot.recon.adapters import (
+    DnsxAdapter,
+    HttpxCliAdapter,
+    NaabuAdapter,
+    SubfinderAdapter,
+)
 from bountypilot.recon.dns import DNSReconEngine
 from bountypilot.recon.models import ReconSummary
 from bountypilot.recon.ports import BoundedPortScanner
@@ -116,6 +122,16 @@ class ReconOrchestrator:
         if dns_result.observations:
             self.repo.save_dns_observations(dns_result.observations)
 
+        # Optional Dnsx augmentation if available
+        dnsx_adapter = DnsxAdapter()
+        if dnsx_adapter.is_available:
+            try:
+                dnsx_res = dnsx_adapter.run(target=target_host, engagement_id=eng_id, scope_guard=self.scope_guard)
+                if "records" in dnsx_res.metadata and dnsx_res.metadata["records"]:
+                    self.repo.save_dns_records(dnsx_res.metadata["records"])
+            except Exception as exc:
+                logger.debug("Dnsx augmentation skipped safely: %s", exc)
+
         self._log_audit_event(
             AuditEventType.RECON_DNS_COMPLETED,
             f"DNS reconnaissance completed: {len(dns_result.records)} records, {len(dns_result.observations)} observations.",
@@ -134,6 +150,17 @@ class ReconOrchestrator:
             )
             if discovered_assets:
                 self.repo.save_discovered_assets(discovered_assets)
+
+            # Optional Subfinder augmentation if available
+            subfinder_adapter = SubfinderAdapter()
+            if subfinder_adapter.is_available:
+                try:
+                    sf_res = subfinder_adapter.run(target=target_host, engagement_id=eng_id, scope_guard=self.scope_guard)
+                    if "assets" in sf_res.metadata and sf_res.metadata["assets"]:
+                        self.repo.save_discovered_assets(sf_res.metadata["assets"])
+                        discovered_assets.extend(sf_res.metadata["assets"])
+                except Exception as exc:
+                    logger.debug("Subfinder augmentation skipped safely: %s", exc)
 
             self._log_audit_event(
                 AuditEventType.RECON_SUBDOMAINS_DISCOVERED,
@@ -181,6 +208,17 @@ class ReconOrchestrator:
         if port_results:
             self.repo.save_port_services(port_results)
 
+        # Optional Naabu augmentation if available
+        naabu_adapter = NaabuAdapter()
+        if naabu_adapter.is_available:
+            try:
+                naabu_res = naabu_adapter.run(target=target_host, engagement_id=eng_id, ports=approved_ports)
+                if "ports" in naabu_res.metadata and naabu_res.metadata["ports"]:
+                    self.repo.save_port_services(naabu_res.metadata["ports"])
+                    port_results.extend(naabu_res.metadata["ports"])
+            except Exception as exc:
+                logger.debug("Naabu augmentation skipped safely: %s", exc)
+
         self._log_audit_event(
             AuditEventType.RECON_PORTS_SCANNED,
             f"Port discovery completed for {len(port_results)} ports.",
@@ -221,6 +259,17 @@ class ReconOrchestrator:
             )
             if tech_fingerprints:
                 self.repo.save_technology_fingerprints(tech_fingerprints)
+
+            # Optional Httpx CLI augmentation if available
+            httpx_adapter = HttpxCliAdapter()
+            if httpx_adapter.is_available:
+                try:
+                    httpx_res = httpx_adapter.run(target=self.target.normalized_url, engagement_id=eng_id)
+                    if "technologies" in httpx_res.metadata and httpx_res.metadata["technologies"]:
+                        self.repo.save_technology_fingerprints(httpx_res.metadata["technologies"])
+                        tech_fingerprints.extend(httpx_res.metadata["technologies"])
+                except Exception as exc:
+                    logger.debug("Httpx CLI augmentation skipped safely: %s", exc)
 
             self._log_audit_event(
                 AuditEventType.RECON_TECH_IDENTIFIED,

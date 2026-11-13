@@ -238,4 +238,31 @@ export const api = {
     }
     return res.json();
   },
+
+  // Security Tool Adapters (Phase 4A)
+  async getAdapterStatuses(): Promise<import('../types').AdapterStatus[]> {
+    const res = await fetch(`${API_BASE}/recon/adapters/status`);
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to fetch adapter statuses');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async runTool(
+    engagementId: string,
+    toolName: string,
+    params: { ports?: number[]; rate_limit?: number; timeout?: number }
+  ): Promise<import('../types').ToolRunResult> {
+    const res = await fetch(`${API_BASE}/recon/${engagementId}/tools/${toolName}/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, `Failed to run ${toolName}`);
+      throw new Error(msg);
+    }
+    return res.json();
+  },
 };
