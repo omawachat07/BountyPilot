@@ -7,7 +7,6 @@ when tools are installed in PATH. Reports honest availability and execution tele
 import http.server
 import logging
 import socketserver
-import sys
 import threading
 import time
 
