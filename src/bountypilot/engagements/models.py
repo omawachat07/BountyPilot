@@ -24,6 +24,10 @@ class Engagement(BaseModel):
     authorization: AuthorizationRecord | None = None
     created_at: datetime = Field(default_factory=utc_now)
     status: AssessmentStatus = AssessmentStatus.PENDING
+    owner_id: str = Field(
+        default="default_analyst",
+        description="Tenant or user identifier owning this engagement.",
+    )
 
     @property
     def is_authorized(self) -> bool:

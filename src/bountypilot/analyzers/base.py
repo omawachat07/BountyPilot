@@ -26,6 +26,8 @@ class RawFinding:
     remediation: str
     cwe_id: str | None = None
     heuristic_score: float = 0.0
+    owasp_category: str | None = None
+    wstg_id: str | None = None
     manual_review_notes: str | None = None
     extra_details: dict[str, object] = field(default_factory=dict)
 

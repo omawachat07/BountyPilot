@@ -5,7 +5,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
-from bountypilot.core.exceptions import StorageError
+from bountypilot.core.exceptions import BountyPilotError, StorageError
 from bountypilot.storage.schema import CREATE_SCHEMA_SQL, SCHEMA_VERSION
 
 
@@ -14,6 +14,7 @@ class Database:
 
     def __init__(self, db_path: str = "bountypilot.db") -> None:
         self.db_path = db_path
+        self._schema_initialized = False
         self._init_connection()
 
     def _init_connection(self) -> None:
@@ -34,18 +35,31 @@ class Database:
 
     def init_schema(self) -> None:
         """Apply schema tables and record schema version."""
+        if self._schema_initialized:
+            return
         try:
-            with self.transaction():
-                self.conn.executescript(CREATE_SCHEMA_SQL)
-                cur = self.conn.cursor()
+            self.conn.executescript(CREATE_SCHEMA_SQL)
+            cur = self.conn.cursor()
+            cur.execute(
+                "INSERT OR IGNORE INTO schema_version (version, applied_at) VALUES (?, ?);",
+                (SCHEMA_VERSION, datetime.now(UTC).isoformat()),
+            )
+            # Migration: Ensure owner_id column exists on engagements for tenant isolation
+            cur.execute("PRAGMA table_info(engagements);")
+            cols = [row[1] for row in cur.fetchall()]
+            if "owner_id" not in cols:
                 cur.execute(
-                    "SELECT version FROM schema_version WHERE version = ?;", (SCHEMA_VERSION,)
+                    "ALTER TABLE engagements ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'default_analyst';"
                 )
-                if not cur.fetchone():
-                    cur.execute(
-                        "INSERT INTO schema_version (version, applied_at) VALUES (?, ?);",
-                        (SCHEMA_VERSION, datetime.now(UTC).isoformat()),
-                    )
+            # Migration: Ensure owasp_category and wstg_id columns exist on findings
+            cur.execute("PRAGMA table_info(findings);")
+            finding_cols = [row[1] for row in cur.fetchall()]
+            if "owasp_category" not in finding_cols:
+                cur.execute("ALTER TABLE findings ADD COLUMN owasp_category TEXT;")
+            if "wstg_id" not in finding_cols:
+                cur.execute("ALTER TABLE findings ADD COLUMN wstg_id TEXT;")
+            self.conn.commit()
+            self._schema_initialized = True
         except Exception as exc:
             raise StorageError(f"Database schema initialization failed: {exc}") from exc
 
@@ -58,6 +72,8 @@ class Database:
             self.conn.commit()
         except Exception as exc:
             self.conn.rollback()
+            if isinstance(exc, BountyPilotError):
+                raise
             raise StorageError(f"Database transaction error: {exc}") from exc
 
     def close(self) -> None:

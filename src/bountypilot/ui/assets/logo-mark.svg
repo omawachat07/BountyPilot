@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <linearGradient id="bpMarkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="50%" stop-color="#06B6D4" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+    <linearGradient id="shieldMarkBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Shield Boundary -->
+  <path d="M 50 6 L 88 20 C 88 65, 50 92, 50 95 C 50 92, 12 65, 12 20 Z" 
+        fill="url(#shieldMarkBg)" stroke="url(#bpMarkGrad)" stroke-width="3" />
+  
+  <!-- Concentric Radar Rings -->
+  <circle cx="50" cy="45" r="28" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="3 3" />
+  <circle cx="50" cy="45" r="18" fill="none" stroke="#0EA5E9" stroke-width="1.5" opacity="0.6" />
+  
+  <!-- Radar Crosshairs -->
+  <line x1="50" y1="20" x2="50" y2="70" stroke="#06B6D4" stroke-width="1.5" opacity="0.7" />
+  <line x1="25" y1="45" x2="75" y2="45" stroke="#06B6D4" stroke-width="1.5" opacity="0.7" />
+  
+  <!-- Pilot Flight Chevron -->
+  <path d="M 50 32 L 68 55 L 50 49 L 32 55 Z" fill="url(#bpMarkGrad)" />
+  
+  <!-- Center Pip -->
+  <circle cx="50" cy="45" r="3.5" fill="#10B981" />
+</svg>

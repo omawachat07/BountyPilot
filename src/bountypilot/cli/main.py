@@ -118,6 +118,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--output", default=None, help="File path to save report (prints to stdout if omitted)"
     )
 
+    # recon
+    recon_p = subparsers.add_parser(
+        "recon", help="Execute security reconnaissance (DNS, TLS, assets, ports, tech)"
+    )
+    recon_p.add_argument("--id", required=True, help="Engagement ID")
+    recon_p.add_argument("--ports", default="", help="Comma-separated authorized ports to probe")
+
     return parser
 
 
@@ -419,6 +426,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "report":
             return handle_report(args, repo)
 
+        elif args.command == "recon":
+            return handle_recon(args, repo)
+
     except BountyPilotError as exc:
         print(f"BountyPilot Error: {exc}", file=sys.stderr)
         return 1
@@ -429,6 +439,45 @@ def main(argv: list[str] | None = None) -> int:
         db.close()
 
     parser.print_help()
+    return 0
+
+
+def handle_recon(args: argparse.Namespace, repo: Repository) -> int:
+    """Execute authorized security reconnaissance for an engagement."""
+    from bountypilot.recon.orchestrator import ReconOrchestrator
+
+    engagement = repo.get_engagement(args.id)
+    if not engagement.is_authorized:
+        print(
+            f"Error: Engagement '{args.id}' is not authorized. Run 'engagement authorize' first.",
+            file=sys.stderr,
+        )
+        return 1
+
+    ports = (
+        [int(p.strip()) for p in args.ports.split(",") if p.strip().isdigit()]
+        if args.ports
+        else None
+    )
+
+    print(
+        f"[*] Starting security reconnaissance for: {engagement.name} "
+        f"({engagement.target_definition.normalized_url})"
+    )
+    orchestrator = ReconOrchestrator(engagement=engagement, repository=repo)
+    summary = orchestrator.run_recon(ports_to_scan=ports)
+
+    print("[+] Reconnaissance Complete:")
+    print(f"    - DNS Records Discovered   : {len(summary.dns_records)}")
+    print(f"    - DNS Security Observations: {len(summary.dns_observations)}")
+    print(f"    - TLS Certificates         : {len(summary.tls_certificates)}")
+    print(f"    - Discovered Assets        : {len(summary.discovered_assets)}")
+    print(f"    - Port & Service Checks    : {len(summary.port_services)}")
+    print(f"    - Technology Fingerprints  : {len(summary.technologies)}")
+
+    for t in summary.technologies:
+        print(f"      * [{t.category.upper()}] {t.tech_name} ({t.confidence.value}) via {t.evidence_source}")
+
     return 0
 
 

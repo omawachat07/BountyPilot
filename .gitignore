@@ -34,9 +34,32 @@ coverage.xml
 *.sqlite
 *.sqlite3
 *.db
+*.db-shm
+*.db-wal
+*.db-journal
 !tests/fixtures/*.sqlite
 local_lab_test.db
 bountypilot.db
+
+# Logs and trace files
+*.log
+logs/
+
+# Environment variables, certificates and secrets
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.cert
+*.crt
+*.pfx
+*.p12
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/node_modules/
 
 # OS files
 .DS_Store

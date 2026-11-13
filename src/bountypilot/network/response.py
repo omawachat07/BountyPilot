@@ -15,6 +15,7 @@ class GuardedResponse:
     content_type: str
     byte_size: int
     response_time_ms: float
+    content: bytes = b""
     history: list[str] = field(default_factory=list)
     redirect_target: str | None = None
     truncated: bool = False

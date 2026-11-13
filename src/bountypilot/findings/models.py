@@ -44,6 +44,8 @@ class Finding(BaseModel):
     status: FindingStatus = FindingStatus.OPEN
     first_observed: datetime = Field(default_factory=utc_now)
     last_observed: datetime = Field(default_factory=utc_now)
+    owasp_category: str | None = None
+    wstg_id: str | None = None
     manual_review_notes: str | None = None
     status_notes: str | None = None
 

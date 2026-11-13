@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  # BountyPilot Defensive AppSec Platform & Workbench
+  bountypilot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bountypilot-platform
+    ports:
+      - "8000:8000"
+    environment:
+      - BOUNTYPILOT_DB=/app/data/bountypilot.db
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - bp-data:/app/data
+    networks:
+      - bountypilot-lab
+    depends_on:
+      - juiceshop
+    restart: unless-stopped
+
+  # Controlled Vulnerable Web Application Target (OWASP Juice Shop)
+  juiceshop:
+    image: bkimminich/juice-shop:v17.1.1
+    container_name: bountypilot-juiceshop
+    ports:
+      - "3000:3000"
+    networks:
+      - bountypilot-lab
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/rest/admin/application-version"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  bp-data:
+    driver: local
+
+networks:
+  bountypilot-lab:
+    driver: bridge

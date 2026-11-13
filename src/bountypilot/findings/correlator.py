@@ -4,6 +4,7 @@ import hashlib
 from collections import defaultdict
 
 from bountypilot.analyzers.base import RawFinding
+from bountypilot.analyzers.catalog import enrich_finding_metadata
 from bountypilot.core.enums import Confidence, FindingStatus, Severity
 from bountypilot.evidence.redactor import sanitize_text_snippet
 from bountypilot.findings.models import EvidenceItem, Finding
@@ -85,6 +86,9 @@ class FindingCorrelator:
             )
 
             stable_id = generate_deterministic_finding_id(engagement_id, rule_id)
+            owasp, wstg, cwe = enrich_finding_metadata(
+                rule_id, first.owasp_category, first.wstg_id, first.cwe_id
+            )
 
             finding = Finding(
                 finding_id=stable_id,
@@ -101,9 +105,11 @@ class FindingCorrelator:
                 reproduction_steps=first.reproduction_steps,
                 impact=first.impact,
                 remediation=first.remediation,
-                cwe_id=first.cwe_id,
+                cwe_id=cwe,
                 heuristic_score=score,
                 status=FindingStatus.OPEN,
+                owasp_category=owasp,
+                wstg_id=wstg,
                 manual_review_notes=first.manual_review_notes,
             )
             consolidated.append(finding)

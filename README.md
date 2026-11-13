@@ -77,20 +77,37 @@ bountypilot findings list --engagement "<ENGAGEMENT_ID>"
 bountypilot report --engagement "<ENGAGEMENT_ID>" --format html --output report.html
 ```
 
-### Streamlit Interface
+### BountyPilot Web Platform & Security Workbench (FastAPI + React SPA)
 
-Launch the interactive UI:
+Launch the unified modern workbench and REST API:
 ```bash
-streamlit run src/bountypilot/ui/app.py
+# Start backend API (serving both the API and the React SPA on port 8000)
+python -m uvicorn bountypilot.api.app:app --host 127.0.0.1 --port 8000
+
+# Or launch with Docker Compose alongside OWASP Juice Shop lab:
+docker compose up -d
 ```
-The Streamlit application provides:
-- **Overview**: Dashboard metrics, recent assessments, and findings summaries.
-- **Engagements**: Create targets, configure subdomains/private lab opt-in, and record authorization.
-- **Assessment**: Select target, review scope, confirm authorization, and initiate bounded assessment.
-- **Endpoint Inventory**: Filterable table of discovered in-scope pages.
-- **Findings**: Detailed evidence inspector, remediation guidance, and finding status updater.
-- **Reports**: Generate and download JSON, Markdown, and sanitized HTML reports.
-- **History & Settings**: Full audit event trail and safe engagement deletion.
+
+The Web Application Workbench provides:
+- **Public Product Website**: Comprehensive overview of defensive security model, capabilities, methodology, Juice Shop guide, limitations, and privacy.
+- **Dashboard**: Posture metrics, vulnerability risk counts, active scope boundaries, and quick actions.
+- **Targets & Scope**: Subdomain permissions, allowed ports, private network lab testing toggle, and explicit analyst authorization assertion recording.
+- **New Assessment**: Pre-flight boundary review, bounded crawl depth limits (0-5), max pages cap, rate limiting (0.5-5.0 req/s), and real-time execution telemetry.
+- **Route Explorer**: In-scope attack surface inventory with HTTP methods, status codes, content types, byte sizes, and OpenAPI 3.x / Swagger import.
+- **Findings Catalog**: Vulnerability catalog with filters by severity (Critical, High, Medium, Low, Info), status, CWE tags, and search.
+- **Finding Detail & Evidence Viewer**: Technical descriptions, sanitized request/response evidence with secret redaction, and status triage controls.
+- **Fix-and-Retest Engine**: Automated one-click verification of remediated findings with side-by-side evidence diff.
+- **Multi-Format Reports**: Export audit-ready documentation in Executive PDF, Sanitized HTML, Machine-readable JSON, and Bug-bounty Markdown.
+- **Scan History**: Timeline audit trail of past assessment runs and endpoint discovery coverage.
+- **Engine Diagnostics**: Interactive ScopeGuard URL boundary evaluator, SSRF defense checker, and DNS rebinding destination pinning telemetry.
+- **Settings**: Active system limits, HTTP verb constraints, and blocked cloud metadata IP list.
+
+### Streamlit Interface (Alternative Local Interface)
+
+Launch the legacy Streamlit UI:
+```bash
+python -m streamlit run src/bountypilot/ui/app.py --server.port 8502
+```
 
 ---
 

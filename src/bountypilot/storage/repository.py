@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime
+from typing import Any
 
 from bountypilot.analyzers.orchestrator import AssessmentResult, CheckExecution
 from bountypilot.core.enums import (
@@ -17,6 +18,15 @@ from bountypilot.core.models import AuditEvent, AuthorizationRecord, TargetDefin
 from bountypilot.crawler.models import EndpointRecord
 from bountypilot.engagements.models import Engagement
 from bountypilot.findings.models import EvidenceItem, Finding
+from bountypilot.recon.models import (
+    DiscoveredAsset,
+    DNSObservation,
+    DNSRecord,
+    PortServiceInfo,
+    ReconSummary,
+    TechnologyFingerprint,
+    TLSCertificateInfo,
+)
 from bountypilot.storage.database import Database
 
 
@@ -34,12 +44,13 @@ class Repository:
         with self.db.transaction() as cur:
             cur.execute(
                 """
-                INSERT INTO engagements (engagement_id, name, description, created_at, status)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO engagements (engagement_id, name, description, created_at, status, owner_id)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(engagement_id) DO UPDATE SET
                     name = excluded.name,
                     description = excluded.description,
-                    status = excluded.status;
+                    status = excluded.status,
+                    owner_id = excluded.owner_id;
                 """,
                 (
                     engagement.engagement_id,
@@ -47,6 +58,7 @@ class Repository:
                     engagement.description,
                     engagement.created_at.isoformat(),
                     engagement.status.value,
+                    engagement.owner_id,
                 ),
             )
             t = engagement.target_definition
@@ -103,10 +115,16 @@ class Repository:
                     ),
                 )
 
-    def get_engagement(self, engagement_id: str) -> Engagement:
-        """Retrieve engagement by ID."""
+    def get_engagement(self, engagement_id: str, owner_id: str | None = None) -> Engagement:
+        """Retrieve engagement by ID with optional tenant/owner restriction."""
         cur = self.db.conn.cursor()
-        cur.execute("SELECT * FROM engagements WHERE engagement_id = ?;", (engagement_id,))
+        if owner_id:
+            cur.execute(
+                "SELECT * FROM engagements WHERE engagement_id = ? AND owner_id = ?;",
+                (engagement_id, owner_id),
+            )
+        else:
+            cur.execute("SELECT * FROM engagements WHERE engagement_id = ?;", (engagement_id,))
         row = cur.fetchone()
         if not row:
             raise RecordNotFoundError(f"Engagement '{engagement_id}' not found.")
@@ -144,6 +162,7 @@ class Repository:
                 assertion_text=auth_row["assertion_text"],
             )
 
+        row_keys = row.keys()
         return Engagement(
             engagement_id=row["engagement_id"],
             name=row["name"],
@@ -152,19 +171,32 @@ class Repository:
             status=AssessmentStatus(row["status"]),
             target_definition=target_def,
             authorization=auth,
+            owner_id=row["owner_id"] if "owner_id" in row_keys else "default_analyst",
         )
 
-    def list_engagements(self) -> list[Engagement]:
-        """List all engagements."""
+    def list_engagements(self, owner_id: str | None = None) -> list[Engagement]:
+        """List all engagements, optionally filtered by tenant/owner."""
         cur = self.db.conn.cursor()
-        cur.execute("SELECT engagement_id FROM engagements ORDER BY created_at DESC;")
+        if owner_id:
+            cur.execute(
+                "SELECT engagement_id FROM engagements WHERE owner_id = ? ORDER BY created_at DESC;",
+                (owner_id,),
+            )
+        else:
+            cur.execute("SELECT engagement_id FROM engagements ORDER BY created_at DESC;")
         rows = cur.fetchall()
         return [self.get_engagement(r["engagement_id"]) for r in rows]
 
-    def delete_engagement(self, engagement_id: str) -> bool:
+    def delete_engagement(self, engagement_id: str, owner_id: str | None = None) -> bool:
         """Delete engagement and cascades to all related records."""
         with self.db.transaction() as cur:
-            cur.execute("DELETE FROM engagements WHERE engagement_id = ?;", (engagement_id,))
+            if owner_id:
+                cur.execute(
+                    "DELETE FROM engagements WHERE engagement_id = ? AND owner_id = ?;",
+                    (engagement_id, owner_id),
+                )
+            else:
+                cur.execute("DELETE FROM engagements WHERE engagement_id = ?;", (engagement_id,))
             if cur.rowcount == 0:
                 raise RecordNotFoundError(f"Engagement '{engagement_id}' not found.")
         return True
@@ -251,6 +283,29 @@ class Repository:
                         chk.error_message,
                     ),
                 )
+
+    def get_assessment_runs(self, engagement_id: str | None = None) -> list[dict[str, Any]]:
+        """Retrieve assessment runs, optionally filtered by engagement_id."""
+        cur = self.db.conn.cursor()
+        if engagement_id:
+            cur.execute(
+                "SELECT * FROM assessment_runs WHERE engagement_id = ? ORDER BY started_at DESC;",
+                (engagement_id,),
+            )
+        else:
+            cur.execute("SELECT * FROM assessment_runs ORDER BY started_at DESC;")
+        rows = cur.fetchall()
+        return [
+            {
+                "assessment_id": r["assessment_id"],
+                "engagement_id": r["engagement_id"],
+                "started_at": datetime.fromisoformat(r["started_at"]),
+                "completed_at": datetime.fromisoformat(r["completed_at"]),
+                "total_endpoints": r["total_endpoints"],
+                "total_checks_executed": r["total_checks_executed"],
+            }
+            for r in rows
+        ]
 
     def get_latest_checks(self, engagement_id: str) -> list[CheckExecution]:
         """Retrieve check executions from the most recent assessment run."""
@@ -350,8 +405,8 @@ class Repository:
                         category, severity, confidence, affected_urls_json,
                         detection_method, reproduction_steps, impact, remediation,
                         cwe_id, heuristic_score, status, first_observed, last_observed,
-                        manual_review_notes, status_notes
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        manual_review_notes, status_notes, owasp_category, wstg_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(finding_id) DO UPDATE SET
                         affected_urls_json = excluded.affected_urls_json,
                         severity = excluded.severity,
@@ -359,7 +414,9 @@ class Repository:
                         heuristic_score = excluded.heuristic_score,
                         last_observed = excluded.last_observed,
                         status = excluded.status,
-                        status_notes = excluded.status_notes;
+                        status_notes = excluded.status_notes,
+                        owasp_category = excluded.owasp_category,
+                        wstg_id = excluded.wstg_id;
                     """,
                     (
                         f.finding_id,
@@ -382,6 +439,8 @@ class Repository:
                         f.last_observed.isoformat(),
                         f.manual_review_notes,
                         f.status_notes,
+                        f.owasp_category,
+                        f.wstg_id,
                     ),
                 )
                 for ev in f.evidence_items:
@@ -460,10 +519,67 @@ class Repository:
                     last_observed=datetime.fromisoformat(r["last_observed"]),
                     manual_review_notes=r["manual_review_notes"],
                     status_notes=r["status_notes"],
+                    owasp_category=r["owasp_category"],
+                    wstg_id=r["wstg_id"],
                 )
             )
 
         return findings
+
+    def get_finding(self, finding_id: str) -> Finding | None:
+        """Retrieve a single finding by finding_id."""
+        cur = self.db.conn.cursor()
+        cur.execute("SELECT * FROM findings WHERE finding_id = ?;", (finding_id,))
+        row = cur.fetchone()
+        if not row:
+            return None
+        cur.execute(
+            "SELECT * FROM evidence_items WHERE finding_id = ? ORDER BY recorded_at ASC;",
+            (finding_id,),
+        )
+        ev_rows = cur.fetchall()
+        evidence_items = [
+            EvidenceItem(
+                evidence_id=er["evidence_id"],
+                url=er["url"],
+                snippet=er["snippet"],
+                recorded_at=datetime.fromisoformat(er["recorded_at"]),
+            )
+            for er in ev_rows
+        ]
+        return Finding(
+            finding_id=row["finding_id"],
+            engagement_id=row["engagement_id"],
+            rule_id=row["rule_id"],
+            title=row["title"],
+            description=row["description"],
+            category=row["category"],
+            severity=Severity(row["severity"]),
+            confidence=Confidence(row["confidence"]),
+            affected_urls=json.loads(row["affected_urls_json"]),
+            evidence_items=evidence_items,
+            detection_method=row["detection_method"],
+            reproduction_steps=row["reproduction_steps"],
+            impact=row["impact"],
+            remediation=row["remediation"],
+            cwe_id=row["cwe_id"],
+            heuristic_score=row["heuristic_score"],
+            status=FindingStatus(row["status"]),
+            first_observed=datetime.fromisoformat(row["first_observed"]),
+            last_observed=datetime.fromisoformat(row["last_observed"]),
+            manual_review_notes=row["manual_review_notes"],
+            status_notes=row["status_notes"],
+            owasp_category=row["owasp_category"],
+            wstg_id=row["wstg_id"],
+        )
+
+    def get_all_findings(self) -> list[Finding]:
+        """Retrieve all findings across all engagements."""
+        engagements = self.list_engagements()
+        all_findings: list[Finding] = []
+        for eng in engagements:
+            all_findings.extend(self.get_findings(eng.engagement_id))
+        return all_findings
 
     def update_finding_status(
         self,
@@ -484,3 +600,402 @@ class Repository:
             if cur.rowcount == 0:
                 raise RecordNotFoundError(f"Finding '{finding_id}' not found.")
         return True
+
+    # --- Phase 2 Reconnaissance Persistence ---
+
+    def save_dns_records(self, records: list[DNSRecord]) -> None:
+        """Persist DNS records discovered during reconnaissance."""
+        if not records:
+            return
+        with self.db.transaction() as cur:
+            for r in records:
+                cur.execute(
+                    """
+                    INSERT INTO dns_records (
+                        record_id, engagement_id, target_id, query_type, hostname,
+                        record_value, ttl, provenance, queried_at, raw_response_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(record_id) DO UPDATE SET
+                        record_value = excluded.record_value,
+                        ttl = excluded.ttl,
+                        provenance = excluded.provenance,
+                        queried_at = excluded.queried_at,
+                        raw_response_json = excluded.raw_response_json;
+                    """,
+                    (
+                        r.record_id,
+                        r.engagement_id,
+                        r.target_id,
+                        r.query_type,
+                        r.hostname,
+                        r.record_value,
+                        r.ttl,
+                        r.provenance,
+                        r.queried_at.isoformat(),
+                        json.dumps(r.raw_response),
+                    ),
+                )
+
+    def get_dns_records(self, engagement_id: str) -> list[DNSRecord]:
+        """Retrieve all DNS records recorded for an engagement."""
+        cur = self.db.conn.cursor()
+        cur.execute(
+            """
+            SELECT * FROM dns_records
+            WHERE engagement_id = ?
+            ORDER BY query_type, hostname;
+            """,
+            (engagement_id,),
+        )
+        return [
+            DNSRecord(
+                record_id=row["record_id"],
+                engagement_id=row["engagement_id"],
+                target_id=row["target_id"],
+                query_type=row["query_type"],
+                hostname=row["hostname"],
+                record_value=row["record_value"],
+                ttl=row["ttl"],
+                provenance=row["provenance"],
+                queried_at=datetime.fromisoformat(row["queried_at"]),
+                raw_response=json.loads(row["raw_response_json"]),
+            )
+            for row in cur.fetchall()
+        ]
+
+    def save_dns_observations(self, observations: list[DNSObservation]) -> None:
+        """Persist DNS security observations (SPF, DMARC, AXFR)."""
+        if not observations:
+            return
+        with self.db.transaction() as cur:
+            for obs in observations:
+                cur.execute(
+                    """
+                    INSERT INTO dns_observations (
+                        observation_id, engagement_id, domain, observation_type,
+                        status, summary, details_json, recorded_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(observation_id) DO UPDATE SET
+                        status = excluded.status,
+                        summary = excluded.summary,
+                        details_json = excluded.details_json,
+                        recorded_at = excluded.recorded_at;
+                    """,
+                    (
+                        obs.observation_id,
+                        obs.engagement_id,
+                        obs.domain,
+                        obs.observation_type,
+                        obs.status,
+                        obs.summary,
+                        json.dumps(obs.details),
+                        obs.recorded_at.isoformat(),
+                    ),
+                )
+
+    def get_dns_observations(self, engagement_id: str) -> list[DNSObservation]:
+        """Retrieve DNS observations for an engagement."""
+        cur = self.db.conn.cursor()
+        cur.execute(
+            """
+            SELECT * FROM dns_observations
+            WHERE engagement_id = ?
+            ORDER BY recorded_at;
+            """,
+            (engagement_id,),
+        )
+        return [
+            DNSObservation(
+                observation_id=row["observation_id"],
+                engagement_id=row["engagement_id"],
+                domain=row["domain"],
+                observation_type=row["observation_type"],
+                status=row["status"],
+                summary=row["summary"],
+                details=json.loads(row["details_json"]),
+                recorded_at=datetime.fromisoformat(row["recorded_at"]),
+            )
+            for row in cur.fetchall()
+        ]
+
+    def save_tls_certificate(self, cert: TLSCertificateInfo) -> None:
+        """Persist inspected TLS certificate details."""
+        with self.db.transaction() as cur:
+            cur.execute(
+                """
+                INSERT INTO tls_certificates (
+                    cert_id, engagement_id, hostname, port, subject_dn, issuer_dn,
+                    sans_json, not_before, not_after, is_expired, days_until_expiration,
+                    sha256_fingerprint, serial_number, signature_algorithm, version,
+                    chain_verified, protocols_json, observations_json, captured_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(cert_id) DO UPDATE SET
+                    hostname = excluded.hostname,
+                    port = excluded.port,
+                    subject_dn = excluded.subject_dn,
+                    issuer_dn = excluded.issuer_dn,
+                    sans_json = excluded.sans_json,
+                    not_before = excluded.not_before,
+                    not_after = excluded.not_after,
+                    is_expired = excluded.is_expired,
+                    days_until_expiration = excluded.days_until_expiration,
+                    sha256_fingerprint = excluded.sha256_fingerprint,
+                    serial_number = excluded.serial_number,
+                    signature_algorithm = excluded.signature_algorithm,
+                    version = excluded.version,
+                    chain_verified = excluded.chain_verified,
+                    protocols_json = excluded.protocols_json,
+                    observations_json = excluded.observations_json,
+                    captured_at = excluded.captured_at;
+                """,
+                (
+                    cert.cert_id,
+                    cert.engagement_id,
+                    cert.hostname,
+                    cert.port,
+                    cert.subject_dn,
+                    cert.issuer_dn,
+                    json.dumps(cert.sans),
+                    cert.not_before.isoformat(),
+                    cert.not_after.isoformat(),
+                    1 if cert.is_expired else 0,
+                    cert.days_until_expiration,
+                    cert.sha256_fingerprint,
+                    cert.serial_number,
+                    cert.signature_algorithm,
+                    cert.version,
+                    1 if cert.chain_verified else 0,
+                    json.dumps(cert.protocols),
+                    json.dumps(cert.observations),
+                    cert.captured_at.isoformat(),
+                ),
+            )
+
+    def get_tls_certificates(self, engagement_id: str) -> list[TLSCertificateInfo]:
+        """Retrieve TLS certificates inspected for an engagement."""
+        cur = self.db.conn.cursor()
+        cur.execute(
+            """
+            SELECT * FROM tls_certificates
+            WHERE engagement_id = ?
+            ORDER BY captured_at DESC;
+            """,
+            (engagement_id,),
+        )
+        return [
+            TLSCertificateInfo(
+                cert_id=row["cert_id"],
+                engagement_id=row["engagement_id"],
+                hostname=row["hostname"],
+                port=row["port"],
+                subject_dn=row["subject_dn"],
+                issuer_dn=row["issuer_dn"],
+                sans=json.loads(row["sans_json"]),
+                not_before=datetime.fromisoformat(row["not_before"]),
+                not_after=datetime.fromisoformat(row["not_after"]),
+                is_expired=bool(row["is_expired"]),
+                days_until_expiration=row["days_until_expiration"],
+                sha256_fingerprint=row["sha256_fingerprint"],
+                serial_number=row["serial_number"],
+                signature_algorithm=row["signature_algorithm"],
+                version=row["version"],
+                chain_verified=bool(row["chain_verified"]),
+                protocols=json.loads(row["protocols_json"]),
+                observations=json.loads(row["observations_json"]),
+                captured_at=datetime.fromisoformat(row["captured_at"]),
+            )
+            for row in cur.fetchall()
+        ]
+
+    def save_discovered_assets(self, assets: list[DiscoveredAsset]) -> None:
+        """Persist discovered subdomains/assets."""
+        if not assets:
+            return
+        with self.db.transaction() as cur:
+            for a in assets:
+                cur.execute(
+                    """
+                    INSERT INTO discovered_assets (
+                        asset_id, engagement_id, hostname, source, verification_status,
+                        resolved_ips_json, is_in_scope, scope_reason, discovered_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(asset_id) DO UPDATE SET
+                        verification_status = excluded.verification_status,
+                        resolved_ips_json = excluded.resolved_ips_json,
+                        is_in_scope = excluded.is_in_scope,
+                        scope_reason = excluded.scope_reason,
+                        discovered_at = excluded.discovered_at;
+                    """,
+                    (
+                        a.asset_id,
+                        a.engagement_id,
+                        a.hostname,
+                        a.source,
+                        a.verification_status,
+                        json.dumps(a.resolved_ips),
+                        1 if a.is_in_scope else 0,
+                        a.scope_reason,
+                        a.discovered_at.isoformat(),
+                    ),
+                )
+
+    def get_discovered_assets(self, engagement_id: str) -> list[DiscoveredAsset]:
+        """Retrieve discovered assets for an engagement."""
+        cur = self.db.conn.cursor()
+        cur.execute(
+            """
+            SELECT * FROM discovered_assets
+            WHERE engagement_id = ?
+            ORDER BY hostname;
+            """,
+            (engagement_id,),
+        )
+        return [
+            DiscoveredAsset(
+                asset_id=row["asset_id"],
+                engagement_id=row["engagement_id"],
+                hostname=row["hostname"],
+                source=row["source"],
+                verification_status=row["verification_status"],
+                resolved_ips=json.loads(row["resolved_ips_json"]),
+                is_in_scope=bool(row["is_in_scope"]),
+                scope_reason=row["scope_reason"],
+                discovered_at=datetime.fromisoformat(row["discovered_at"]),
+            )
+            for row in cur.fetchall()
+        ]
+
+    def save_port_services(self, services: list[PortServiceInfo]) -> None:
+        """Persist port connectivity and service discovery observations."""
+        if not services:
+            return
+        with self.db.transaction() as cur:
+            for s in services:
+                cur.execute(
+                    """
+                    INSERT INTO port_services (
+                        service_id, engagement_id, hostname, ip_address, port,
+                        protocol, state, service_name, banner, probe_evidence, discovered_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(service_id) DO UPDATE SET
+                        state = excluded.state,
+                        service_name = excluded.service_name,
+                        banner = excluded.banner,
+                        probe_evidence = excluded.probe_evidence,
+                        discovered_at = excluded.discovered_at;
+                    """,
+                    (
+                        s.service_id,
+                        s.engagement_id,
+                        s.hostname,
+                        s.ip_address,
+                        s.port,
+                        s.protocol,
+                        s.state,
+                        s.service_name,
+                        s.banner,
+                        s.probe_evidence,
+                        s.discovered_at.isoformat(),
+                    ),
+                )
+
+    def get_port_services(self, engagement_id: str) -> list[PortServiceInfo]:
+        """Retrieve port and service observations for an engagement."""
+        cur = self.db.conn.cursor()
+        cur.execute(
+            """
+            SELECT * FROM port_services
+            WHERE engagement_id = ?
+            ORDER BY port;
+            """,
+            (engagement_id,),
+        )
+        return [
+            PortServiceInfo(
+                service_id=row["service_id"],
+                engagement_id=row["engagement_id"],
+                hostname=row["hostname"],
+                ip_address=row["ip_address"],
+                port=row["port"],
+                protocol=row["protocol"],
+                state=row["state"],
+                service_name=row["service_name"],
+                banner=row["banner"],
+                probe_evidence=row["probe_evidence"],
+                discovered_at=datetime.fromisoformat(row["discovered_at"]),
+            )
+            for row in cur.fetchall()
+        ]
+
+    def save_technology_fingerprints(self, fingerprints: list[TechnologyFingerprint]) -> None:
+        """Persist technology identification findings."""
+        if not fingerprints:
+            return
+        with self.db.transaction() as cur:
+            for f in fingerprints:
+                cur.execute(
+                    """
+                    INSERT INTO technology_fingerprints (
+                        fingerprint_id, engagement_id, url, tech_name, category,
+                        version, confidence, evidence_source, evidence_snippet, discovered_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(fingerprint_id) DO UPDATE SET
+                        category = excluded.category,
+                        version = excluded.version,
+                        confidence = excluded.confidence,
+                        evidence_source = excluded.evidence_source,
+                        evidence_snippet = excluded.evidence_snippet,
+                        discovered_at = excluded.discovered_at;
+                    """,
+                    (
+                        f.fingerprint_id,
+                        f.engagement_id,
+                        f.url,
+                        f.tech_name,
+                        f.category,
+                        f.version,
+                        f.confidence.value,
+                        f.evidence_source,
+                        f.evidence_snippet,
+                        f.discovered_at.isoformat(),
+                    ),
+                )
+
+    def get_technology_fingerprints(self, engagement_id: str) -> list[TechnologyFingerprint]:
+        """Retrieve technology fingerprints for an engagement."""
+        cur = self.db.conn.cursor()
+        cur.execute(
+            """
+            SELECT * FROM technology_fingerprints
+            WHERE engagement_id = ?
+            ORDER BY category, tech_name;
+            """,
+            (engagement_id,),
+        )
+        return [
+            TechnologyFingerprint(
+                fingerprint_id=row["fingerprint_id"],
+                engagement_id=row["engagement_id"],
+                url=row["url"],
+                tech_name=row["tech_name"],
+                category=row["category"],
+                version=row["version"],
+                confidence=Confidence(row["confidence"]),
+                evidence_source=row["evidence_source"],
+                evidence_snippet=row["evidence_snippet"],
+                discovered_at=datetime.fromisoformat(row["discovered_at"]),
+            )
+            for row in cur.fetchall()
+        ]
+
+    def get_recon_summary(self, engagement_id: str) -> ReconSummary:
+        """Aggregate all reconnaissance observations for an engagement."""
+        return ReconSummary(
+            engagement_id=engagement_id,
+            dns_records=self.get_dns_records(engagement_id),
+            dns_observations=self.get_dns_observations(engagement_id),
+            tls_certificates=self.get_tls_certificates(engagement_id),
+            discovered_assets=self.get_discovered_assets(engagement_id),
+            port_services=self.get_port_services(engagement_id),
+            technologies=self.get_technology_fingerprints(engagement_id),
+        )

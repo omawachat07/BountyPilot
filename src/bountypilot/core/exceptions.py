@@ -103,3 +103,20 @@ class CrawlerError(BountyPilotError):
 
 class ReportError(BountyPilotError):
     """Base error for report generation."""
+
+
+# Reconnaissance Exceptions
+class ReconError(BountyPilotError):
+    """Base error for reconnaissance module operations."""
+
+
+class ToolAdapterError(ReconError):
+    """Raised when an external tool adapter encounters an execution error."""
+
+
+class ToolNotFoundError(ToolAdapterError):
+    """Raised when an external CLI binary is not installed or found on PATH."""
+
+
+class PortScanError(ReconError):
+    """Raised when an authorized port scan fails or encountered invalid state."""

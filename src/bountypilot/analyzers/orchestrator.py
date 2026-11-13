@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
 
+from bountypilot.analyzers.auth_config import AuthConfigAnalyzer
 from bountypilot.analyzers.base import BaseAnalyzer, RawFinding
 from bountypilot.analyzers.cache import CacheBehaviorAnalyzer
 from bountypilot.analyzers.cookies import CookieSecurityAnalyzer
@@ -16,6 +17,7 @@ from bountypilot.analyzers.forms import HtmlFormAnalyzer
 from bountypilot.analyzers.headers import SecurityHeadersAnalyzer
 from bountypilot.analyzers.methods import HttpMethodsAnalyzer
 from bountypilot.analyzers.mixed_content import MixedContentAnalyzer
+from bountypilot.analyzers.sensitive_files import SensitiveFilesAnalyzer
 from bountypilot.analyzers.tls import TlsHttpsAnalyzer
 from bountypilot.analyzers.upgrade import HttpUpgradeAnalyzer
 from bountypilot.core.enums import CheckStatus, Confidence
@@ -82,10 +84,12 @@ class AnalysisOrchestrator:
             HtmlFormAnalyzer(),
             InformationDisclosureAnalyzer(),
             DirectoryListingAnalyzer(),
+            AuthConfigAnalyzer(),
             # Safe active checks
             CorsPolicyAnalyzer(client=client, sentinel_origin=sentinel_origin),
             HttpMethodsAnalyzer(client=client),
             HttpUpgradeAnalyzer(client=client),
+            SensitiveFilesAnalyzer(client=client),
         ]
         return cls(analyzers=analyzers)
 

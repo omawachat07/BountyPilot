@@ -189,6 +189,7 @@ class GuardedHttpClient:
                         content_type=content_type,
                         byte_size=total_bytes,
                         response_time_ms=elapsed_ms,
+                        content=raw_body,
                         history=redirect_history,
                         redirect_target=redirect_loc,
                     )

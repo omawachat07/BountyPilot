@@ -15,6 +15,15 @@ SENSITIVE_HEADER_KEYS = {
     "x-xsrf-token",
 }
 
+# Regex patterns for sensitive tokens and internal path leaks
+_BEARER_PATTERN = re.compile(r"(?i)\bBearer\s+[a-zA-Z0-9_\-\.]{12,}")
+_JWT_PATTERN = re.compile(r"\beyJ[a-zA-Z0-9_\-]{8,}\.eyJ[a-zA-Z0-9_\-]{8,}\.[a-zA-Z0-9_\-]{8,}\b")
+_API_KEY_PATTERN = re.compile(
+    r"(?i)\b(?:api[_-]?key|secret|password|passwd|auth[_-]?token)\s*[:=]\s*['\"]?[a-zA-Z0-9_\-]{8,}['\"]?"
+)
+_WINDOWS_PATH_PATTERN = re.compile(r"\b[A-Za-z]:\\(?:[A-Za-z0-9_\.\- ]+\\)+[A-Za-z0-9_\.\- ]*")
+_UNIX_PATH_PATTERN = re.compile(r"/(?:home|etc|var|usr|Users|opt)/[a-zA-Z0-9_\.\-/]+")
+
 
 def redact_cookie_string(cookie_val: str) -> str:
     """
@@ -63,13 +72,24 @@ def sanitize_text_snippet(text: str, max_length: int = 500) -> str:
     """
     Truncate and sanitize arbitrary text snippets for evidence capture.
 
-    Strips control characters (except newline/tab) and bounds length.
+    Strips control characters, redacts JWTs, Bearer tokens, secrets,
+    and local server file paths, then bounds length.
     """
     if not text:
         return ""
 
-    # Remove non-printable control characters
+    # Remove non-printable control characters (except newline/tab)
     cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text)
+
+    # Redact sensitive credentials and tokens
+    cleaned = _BEARER_PATTERN.sub("Bearer [REDACTED]", cleaned)
+    cleaned = _JWT_PATTERN.sub("[REDACTED_JWT]", cleaned)
+    cleaned = _API_KEY_PATTERN.sub("[REDACTED_SECRET]", cleaned)
+
+    # Redact local filesystem and server path disclosures
+    cleaned = _WINDOWS_PATH_PATTERN.sub("[REDACTED_PATH]", cleaned)
+    cleaned = _UNIX_PATH_PATTERN.sub("[REDACTED_PATH]", cleaned)
+
     if len(cleaned) > max_length:
         return cleaned[:max_length] + "... [TRUNCATED]"
     return cleaned

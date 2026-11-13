@@ -1,5 +1,7 @@
 """Configuration models with enforced conservative limits and hard caps."""
 
+import os
+
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -101,3 +103,54 @@ class BountyPilotConfig(BaseModel):
         default="BountyPilot/0.1.0 (Defensive Security Scanner; Authorized Assessment)",
         description="HTTP User-Agent header string.",
     )
+    env: str = Field(
+        default_factory=lambda: os.getenv("BOUNTYPILOT_ENV", "development").lower(),
+        description="Runtime environment mode ('development', 'testing', 'production').",
+    )
+    allowed_origins: list[str] = Field(
+        default_factory=lambda: [
+            o.strip()
+            for o in os.getenv(
+                "BOUNTYPILOT_ALLOWED_ORIGINS",
+                "http://127.0.0.1:8000,http://localhost:8000",
+            ).split(",")
+            if o.strip()
+        ],
+        description="Allowed CORS origins in production.",
+    )
+    enable_api_docs: bool = Field(
+        default_factory=lambda: (
+            os.getenv("BOUNTYPILOT_ENABLE_DOCS", "").lower() in ("true", "1")
+            or os.getenv("BOUNTYPILOT_ENV", "development").lower() != "production"
+        ),
+        description="Whether to expose interactive API docs (/api/docs, /api/redoc, /api/openapi.json).",
+    )
+    enable_diagnostics_api: bool = Field(
+        default_factory=lambda: (
+            os.getenv("BOUNTYPILOT_ENABLE_DIAGNOSTICS", "").lower() in ("true", "1")
+            or os.getenv("BOUNTYPILOT_ENV", "development").lower() != "production"
+        ),
+        description="Whether to expose internal diagnostics and live evaluator endpoints.",
+    )
+    rate_limit_per_minute: int = Field(
+        default_factory=lambda: int(os.getenv("BOUNTYPILOT_RATE_LIMIT_PER_MINUTE", "120")),
+        ge=10,
+        le=1000,
+        description="Maximum incoming API requests allowed per client IP per minute.",
+    )
+
+    @property
+    def is_production(self) -> bool:
+        """Return True if running in production mode."""
+        return self.env == "production"
+
+
+_global_config: BountyPilotConfig | None = None
+
+
+def get_app_config(reload: bool = False) -> BountyPilotConfig:
+    """Retrieve or initialize singleton BountyPilot application configuration."""
+    global _global_config
+    if _global_config is None or reload:
+        _global_config = BountyPilotConfig()
+    return _global_config

@@ -1,0 +1,7 @@
+# Frontend ignore rules
+node_modules/
+dist/
+-dist/
+*.local
+.env
+.env.*

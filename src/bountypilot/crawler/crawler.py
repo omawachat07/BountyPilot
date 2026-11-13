@@ -5,6 +5,7 @@ import urllib.parse
 from collections import deque
 
 from bountypilot.core.config import CrawlerLimits
+from bountypilot.crawler.js_miner import JSEndpointMiner
 from bountypilot.crawler.models import CrawlSummary, EndpointRecord
 from bountypilot.crawler.parser import extract_links_from_html
 from bountypilot.network.client import GuardedHttpClient
@@ -63,6 +64,7 @@ class BoundedCrawler:
         self.client = client
         self.scope_guard = scope_guard
         self.limits = limits or CrawlerLimits()
+        self.js_miner = JSEndpointMiner(scope_guard=self.scope_guard)
 
     def crawl(
         self,
@@ -144,6 +146,23 @@ class BoundedCrawler:
                             queue.append((candidate_link, depth + 1, landing_url))
                         else:
                             summary.limit_reached = True
+
+                # Mine API routes from referenced JavaScript bundles
+                if extractor.script_sources and (depth + 1) <= self.limits.max_depth:
+                    js_routes = self.js_miner.mine_script_tags(
+                        html_text=resp.text,
+                        page_url=landing_url,
+                        client=self.client,
+                        max_scripts=3,
+                    )
+                    for js_route in js_routes:
+                        if js_route not in discovered_links_on_page:
+                            discovered_links_on_page.append(js_route)
+                        if js_route not in visited and (depth + 1) <= self.limits.max_depth:
+                            if len(visited) + len(queue) < self.limits.max_pages:
+                                queue.append((js_route, depth + 1, landing_url))
+                            else:
+                                summary.limit_reached = True
 
             endpoint = EndpointRecord(
                 url=current_url,
