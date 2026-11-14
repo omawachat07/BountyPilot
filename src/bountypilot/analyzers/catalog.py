@@ -414,7 +414,9 @@ RULE_SECURITY_MAPPINGS: dict[str, dict[str, str]] = {
 }
 
 
-def enrich_finding_metadata(rule_id: str, existing_owasp: str | None, existing_wstg: str | None, existing_cwe: str | None) -> tuple[str | None, str | None, str | None]:
+def enrich_finding_metadata(
+    rule_id: str, existing_owasp: str | None, existing_wstg: str | None, existing_cwe: str | None
+) -> tuple[str | None, str | None, str | None]:
     """Return enriched (owasp_category, wstg_id, cwe_id) using the catalog."""
     mapping = RULE_SECURITY_MAPPINGS.get(rule_id, {})
     owasp = existing_owasp or mapping.get("owasp")

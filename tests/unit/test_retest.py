@@ -128,7 +128,11 @@ def test_retest_sensitive_git_finding(tmp_path: object) -> None:
     git_url = "https://app.local/.git/HEAD"
     repo.save_endpoints(
         eng.engagement_id,
-        [EndpointRecord(url=git_url, method="GET", status_code=200, content_type="text/plain", byte_size=30)],
+        [
+            EndpointRecord(
+                url=git_url, method="GET", status_code=200, content_type="text/plain", byte_size=30
+            )
+        ],
     )
 
     finding = Finding(
@@ -154,7 +158,9 @@ def test_retest_sensitive_git_finding(tmp_path: object) -> None:
 
     # Case 1: Still exposed -> PERSISTS
     vuln_transport = httpx.MockTransport(
-        lambda _req: httpx.Response(200, headers={"content-type": "text/plain"}, text="ref: refs/heads/main\n")
+        lambda _req: httpx.Response(
+            200, headers={"content-type": "text/plain"}, text="ref: refs/heads/main\n"
+        )
     )
     engine_vuln = RetestEngine(repo, dns_resolver=mock_dns, transport=vuln_transport)
     res_vuln = engine_vuln.retest_finding("BP-GIT-001")
@@ -163,7 +169,9 @@ def test_retest_sensitive_git_finding(tmp_path: object) -> None:
 
     # Case 2: Fixed (returns 404) -> RESOLVED
     fixed_transport = httpx.MockTransport(
-        lambda _req: httpx.Response(404, headers={"content-type": "text/html"}, text="404 Not Found")
+        lambda _req: httpx.Response(
+            404, headers={"content-type": "text/html"}, text="404 Not Found"
+        )
     )
     engine_fixed = RetestEngine(repo, dns_resolver=mock_dns, transport=fixed_transport)
     res_fixed = engine_fixed.retest_finding("BP-GIT-001")

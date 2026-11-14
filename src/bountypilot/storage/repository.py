@@ -315,7 +315,9 @@ class Repository:
         if auth_row:
             a_keys = auth_row.keys()
             auth_basis = (
-                auth_row["authorization_basis"] if "authorization_basis" in a_keys else "Owner Consent"
+                auth_row["authorization_basis"]
+                if "authorization_basis" in a_keys
+                else "Owner Consent"
             )
             permitted_methods = ["passive_recon", "active_web", "api_probing"]
             if "permitted_methods_json" in a_keys and auth_row["permitted_methods_json"]:
@@ -332,7 +334,9 @@ class Repository:
                 if "expires_at" in a_keys and auth_row["expires_at"]
                 else None
             )
-            revoked = bool(auth_row["revoked"]) if "revoked" in a_keys and auth_row["revoked"] else False
+            revoked = (
+                bool(auth_row["revoked"]) if "revoked" in a_keys and auth_row["revoked"] else False
+            )
             revoked_at = (
                 datetime.fromisoformat(auth_row["revoked_at"])
                 if "revoked_at" in a_keys and auth_row["revoked_at"]
@@ -725,17 +729,29 @@ class Repository:
                         url=er["url"],
                         snippet=er["snippet"],
                         recorded_at=datetime.fromisoformat(er["recorded_at"]),
-                        response_status=er["response_status"] if "response_status" in ev_keys else None,
+                        response_status=er["response_status"]
+                        if "response_status" in ev_keys
+                        else None,
                         method=er["method"] if "method" in ev_keys and er["method"] else "GET",
-                        headers_snippet=er["headers_snippet"] if "headers_snippet" in ev_keys else None,
+                        headers_snippet=er["headers_snippet"]
+                        if "headers_snippet" in ev_keys
+                        else None,
                     )
                 )
 
             row_keys = set(r.keys())
             rc_id = r["root_cause_id"] if "root_cause_id" in row_keys else None
             rc_title = r["root_cause_title"] if "root_cause_title" in row_keys else None
-            is_pri = bool(r["is_primary"]) if "is_primary" in row_keys and r["is_primary"] is not None else True
-            corr_ids_raw = r["correlated_finding_ids_json"] if "correlated_finding_ids_json" in row_keys else None
+            is_pri = (
+                bool(r["is_primary"])
+                if "is_primary" in row_keys and r["is_primary"] is not None
+                else True
+            )
+            corr_ids_raw = (
+                r["correlated_finding_ids_json"]
+                if "correlated_finding_ids_json" in row_keys
+                else None
+            )
             corr_ids = json.loads(corr_ids_raw) if corr_ids_raw else []
             env_ctx = r["environmental_context"] if "environmental_context" in row_keys else None
 
@@ -803,8 +819,16 @@ class Repository:
         row_keys = set(row.keys())
         rc_id = row["root_cause_id"] if "root_cause_id" in row_keys else None
         rc_title = row["root_cause_title"] if "root_cause_title" in row_keys else None
-        is_pri = bool(row["is_primary"]) if "is_primary" in row_keys and row["is_primary"] is not None else True
-        corr_ids_raw = row["correlated_finding_ids_json"] if "correlated_finding_ids_json" in row_keys else None
+        is_pri = (
+            bool(row["is_primary"])
+            if "is_primary" in row_keys and row["is_primary"] is not None
+            else True
+        )
+        corr_ids_raw = (
+            row["correlated_finding_ids_json"]
+            if "correlated_finding_ids_json" in row_keys
+            else None
+        )
         corr_ids = json.loads(corr_ids_raw) if corr_ids_raw else []
         env_ctx = row["environmental_context"] if "environmental_context" in row_keys else None
 

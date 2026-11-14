@@ -70,7 +70,9 @@ def test_port_scanner_enforces_ssrf_boundary() -> None:
         allow_private_network=False,  # Private network disallowed!
         allowed_ports=[80],
     )
-    guard = ScopeGuard(target_url=target.normalized_url, allow_private_network=False, allowed_ports=[80])
+    guard = ScopeGuard(
+        target_url=target.normalized_url, allow_private_network=False, allowed_ports=[80]
+    )
     scanner = BoundedPortScanner()
 
     # Mock DNS resolving to AWS metadata IP
@@ -104,7 +106,9 @@ def test_port_scanner_detects_open_port() -> None:
         allow_private_network=True,
         allowed_ports=[port],
     )
-    guard = ScopeGuard(target_url=target.normalized_url, allow_private_network=True, allowed_ports=[port])
+    guard = ScopeGuard(
+        target_url=target.normalized_url, allow_private_network=True, allowed_ports=[port]
+    )
     scanner = BoundedPortScanner(timeout=1.0)
 
     try:

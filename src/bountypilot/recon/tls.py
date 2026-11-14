@@ -217,7 +217,9 @@ class TLSInspector:
         try:
             der_bytes, tls_ver, cipher, verified = self._get_der_cert(hostname, port)
         except Exception as exc:
-            raise ReconError(f"Failed to inspect TLS certificate on {hostname}:{port}: {exc}") from exc
+            raise ReconError(
+                f"Failed to inspect TLS certificate on {hostname}:{port}: {exc}"
+            ) from exc
 
         return self.parse_x509_certificate(
             der_bytes=der_bytes,

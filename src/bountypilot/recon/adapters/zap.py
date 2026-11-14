@@ -165,7 +165,9 @@ class ZapAdapter(ToolAdapter):
             with contextlib.suppress(json.JSONDecodeError):
                 alerts = json.loads(res.stdout).get("site", [])
 
-            exec_status = ExecutionStatus.COMPLETED if res.returncode == 0 else ExecutionStatus.FAILED
+            exec_status = (
+                ExecutionStatus.COMPLETED if res.returncode == 0 else ExecutionStatus.FAILED
+            )
             return ToolExecutionResult(
                 tool_name="zap_cli",
                 tool_version=status_info.version,

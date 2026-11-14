@@ -25,11 +25,37 @@ from bountypilot.network.response import GuardedResponse
 logger = logging.getLogger(__name__)
 
 SENSITIVE_API_KEYWORDS = {
-    "user", "users", "admin", "admins", "account", "accounts", "profile",
-    "profiles", "payment", "payments", "card", "cards", "token", "tokens",
-    "secret", "secrets", "credential", "credentials", "billing", "invoice",
-    "invoices", "order", "orders", "basket", "baskets", "cart", "config",
-    "settings", "backup", "export", "internal",
+    "user",
+    "users",
+    "admin",
+    "admins",
+    "account",
+    "accounts",
+    "profile",
+    "profiles",
+    "payment",
+    "payments",
+    "card",
+    "cards",
+    "token",
+    "tokens",
+    "secret",
+    "secrets",
+    "credential",
+    "credentials",
+    "billing",
+    "invoice",
+    "invoices",
+    "order",
+    "orders",
+    "basket",
+    "baskets",
+    "cart",
+    "config",
+    "settings",
+    "backup",
+    "export",
+    "internal",
 }
 
 
@@ -60,10 +86,21 @@ class ApiSecurityAnalyzer(BaseAnalyzer):
         headers_snippet = "\n".join(f"{k}: {v}" for k, v in list(response.headers.items())[:8])
 
         # 1. OpenAPI / Swagger Schema Exposure
-        if response.status_code == 200 and any(schema_path in path for schema_path in ("/openapi.json", "/swagger.json", "/api-docs", "/v2/api-docs", "/v3/api-docs")):
+        if response.status_code == 200 and any(
+            schema_path in path
+            for schema_path in (
+                "/openapi.json",
+                "/swagger.json",
+                "/api-docs",
+                "/v2/api-docs",
+                "/v3/api-docs",
+            )
+        ):
             try:
                 data = json.loads(response.text)
-                if isinstance(data, dict) and ("openapi" in data or "swagger" in data or "paths" in data):
+                if isinstance(data, dict) and (
+                    "openapi" in data or "swagger" in data or "paths" in data
+                ):
                     paths_count = len(data.get("paths", {}))
                     findings.append(
                         RawFinding(
@@ -95,34 +132,40 @@ class ApiSecurityAnalyzer(BaseAnalyzer):
                 pass
 
         # 2. GraphQL Endpoint & Introspection Detection
-        if "graphql" in path and response.status_code in (200, 400) and (
-            "graphql" in (response.text or "").lower() or "errors" in (response.text or "").lower() or "data" in (response.text or "").lower()
+        if (
+            "graphql" in path
+            and response.status_code in (200, 400)
+            and (
+                "graphql" in (response.text or "").lower()
+                or "errors" in (response.text or "").lower()
+                or "data" in (response.text or "").lower()
+            )
         ):
             findings.append(
-                    RawFinding(
-                        rule_id="API_GRAPHQL_ENDPOINT_DISCOVERED",
-                        title=f"GraphQL Service Endpoint Identified ('{path}')",
-                        description=(
-                            f"The endpoint '{path}' was identified as an active GraphQL interface. GraphQL APIs require "
-                            "careful authorization controls, query depth limiting, and disabled schema introspection in production."
-                        ),
-                        category="API Security",
-                        severity=Severity.INFORMATIONAL,
-                        confidence=Confidence.CONFIRMED,
-                        affected_url=url,
-                        evidence=f"Active GraphQL interface identified at {path} (HTTP {response.status_code}).",
-                        detection_method="Identification of GraphQL endpoint path and response indicators",
-                        reproduction_steps=f"Inspect endpoint {url}. Verify GraphQL query complexity controls and ensure introspection is disabled in production.",
-                        impact="Unrestricted GraphQL APIs may allow excessive query nesting (denial of service) or schema harvesting via introspection queries.",
-                        remediation="Disable GraphQL schema introspection in production environments. Implement query depth limiting and strict field-level authorization.",
-                        cwe_id="CWE-16",
-                        owasp_category="A05:2021-Security Misconfiguration",
-                        wstg_id="WSTG-CONF-04",
-                        response_status=response.status_code,
-                        method=req_method,
-                        headers_snippet=headers_snippet,
-                    )
+                RawFinding(
+                    rule_id="API_GRAPHQL_ENDPOINT_DISCOVERED",
+                    title=f"GraphQL Service Endpoint Identified ('{path}')",
+                    description=(
+                        f"The endpoint '{path}' was identified as an active GraphQL interface. GraphQL APIs require "
+                        "careful authorization controls, query depth limiting, and disabled schema introspection in production."
+                    ),
+                    category="API Security",
+                    severity=Severity.INFORMATIONAL,
+                    confidence=Confidence.CONFIRMED,
+                    affected_url=url,
+                    evidence=f"Active GraphQL interface identified at {path} (HTTP {response.status_code}).",
+                    detection_method="Identification of GraphQL endpoint path and response indicators",
+                    reproduction_steps=f"Inspect endpoint {url}. Verify GraphQL query complexity controls and ensure introspection is disabled in production.",
+                    impact="Unrestricted GraphQL APIs may allow excessive query nesting (denial of service) or schema harvesting via introspection queries.",
+                    remediation="Disable GraphQL schema introspection in production environments. Implement query depth limiting and strict field-level authorization.",
+                    cwe_id="CWE-16",
+                    owasp_category="A05:2021-Security Misconfiguration",
+                    wstg_id="WSTG-CONF-04",
+                    response_status=response.status_code,
+                    method=req_method,
+                    headers_snippet=headers_snippet,
                 )
+            )
 
         # 3. Unauthenticated Sensitive API Routes
         if response.status_code == 200 and is_json and ("/api/" in path or path.startswith("/api")):
@@ -159,7 +202,12 @@ class ApiSecurityAnalyzer(BaseAnalyzer):
         if ("/api/" in path or path.startswith("/api")) and response.status_code in (200, 201):
             has_rate_limit = any(
                 h in response.headers
-                for h in ("x-ratelimit-limit", "ratelimit-limit", "retry-after", "x-rate-limit-limit")
+                for h in (
+                    "x-ratelimit-limit",
+                    "ratelimit-limit",
+                    "retry-after",
+                    "x-rate-limit-limit",
+                )
             )
             if not has_rate_limit:
                 findings.append(

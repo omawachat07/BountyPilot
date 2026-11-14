@@ -93,7 +93,9 @@ class NmapAdapter(ToolAdapter):
                     error_message=f"Target rejected by ScopeGuard: {decision.reason}",
                 )
 
-        target_host = target.replace("http://", "").replace("https://", "").split("/")[0].split(":")[0]
+        target_host = (
+            target.replace("http://", "").replace("https://", "").split("/")[0].split(":")[0]
+        )
 
         cmd = self._build_command(
             exe_path=status_info.path,
@@ -126,10 +128,18 @@ class NmapAdapter(ToolAdapter):
                             port_id = int(p_el.attrib.get("portid", 0))
                             protocol = p_el.attrib.get("protocol", "tcp")
                             state_el = p_el.find("state")
-                            state = state_el.attrib.get("state", "open") if state_el is not None else "open"
+                            state = (
+                                state_el.attrib.get("state", "open")
+                                if state_el is not None
+                                else "open"
+                            )
 
                             svc_el = p_el.find("service")
-                            svc_name = svc_el.attrib.get("name", "unknown") if svc_el is not None else "unknown"
+                            svc_name = (
+                                svc_el.attrib.get("name", "unknown")
+                                if svc_el is not None
+                                else "unknown"
+                            )
                             product = svc_el.attrib.get("product", "") if svc_el is not None else ""
                             version = svc_el.attrib.get("version", "") if svc_el is not None else ""
                             banner = f"{product} {version}".strip() or None

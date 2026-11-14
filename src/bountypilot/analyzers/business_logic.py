@@ -29,7 +29,17 @@ PRICE_PARAMS = {"price", "amount", "total", "cost", "unit_price", "discount", "f
 QUANTITY_PARAMS = {"quantity", "qty", "count", "items", "num", "units"}
 
 # Common workflow state parameter names
-STATE_PARAMS = {"state", "status", "step", "stage", "phase", "completed", "approved", "verified", "paid"}
+STATE_PARAMS = {
+    "state",
+    "status",
+    "step",
+    "stage",
+    "phase",
+    "completed",
+    "approved",
+    "verified",
+    "paid",
+}
 
 
 class BusinessLogicAnalyzer(BaseAnalyzer):

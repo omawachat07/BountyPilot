@@ -87,7 +87,9 @@ def list_targets(
     repo: Repository = Depends(get_repository),
 ) -> list[TargetResponse]:
     """List all registered target engagements scoped to current tenant/analyst."""
-    engagements = repo.list_engagements(owner_id=analyst.username, include_archived=include_archived)
+    engagements = repo.list_engagements(
+        owner_id=analyst.username, include_archived=include_archived
+    )
     return [_to_target_response(e) for e in engagements]
 
 

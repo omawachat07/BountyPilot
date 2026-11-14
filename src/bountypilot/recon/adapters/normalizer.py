@@ -49,7 +49,9 @@ class ToolOutputNormalizer:
         template_id = record.get("template-id") or record.get("templateID") or "NUCLEI_UNKNOWN"
         info = record.get("info", {})
         title = info.get("name") or template_id
-        description = info.get("description") or f"Nuclei template {template_id} triggered positive match."
+        description = (
+            info.get("description") or f"Nuclei template {template_id} triggered positive match."
+        )
 
         raw_sev = str(info.get("severity", "medium")).lower()
         severity = SEVERITY_MAP.get(raw_sev, Severity.MEDIUM)
@@ -333,7 +335,11 @@ class ToolOutputNormalizer:
                 port=port_num,
                 protocol="tcp",
                 state="open",
-                service_name="http" if port_num in (80, 8080) else "https" if port_num in (443, 8443) else "unknown",
+                service_name="http"
+                if port_num in (80, 8080)
+                else "https"
+                if port_num in (443, 8443)
+                else "unknown",
                 probe_evidence=f"naabu tcp-connect probe reported port {port_num} open",
                 discovered_at=datetime.now(UTC),
             )

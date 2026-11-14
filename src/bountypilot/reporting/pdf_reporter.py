@@ -325,7 +325,9 @@ def generate_pdf_report(data: ReportData) -> bytes:
         for idx, f in enumerate(data.findings, start=1):
             finding_elements = []
             title_esc = html.escape(f.title)
-            role_label = "Primary Vulnerability" if f.is_primary else "Correlated Supporting Observation"
+            role_label = (
+                "Primary Vulnerability" if f.is_primary else "Correlated Supporting Observation"
+            )
             finding_elements.append(
                 Paragraph(
                     f"<b>{idx}. [{f.severity.value}] {title_esc}</b> &nbsp;&nbsp;(Score: {f.heuristic_score}/10.0 &bull; {f.status.value} &bull; <i>{role_label}</i>)",
@@ -373,7 +375,9 @@ def generate_pdf_report(data: ReportData) -> bytes:
                     ev_text = ev_text[:800] + "\n... [TRUNCATED]"
                 ev_html = html.escape(ev_text).replace("\n", "<br/>")
                 finding_elements.append(
-                    Paragraph(f"<b>Sanitized Evidence & Provenance:</b><br/>{ev_html}", code_block_style)
+                    Paragraph(
+                        f"<b>Sanitized Evidence & Provenance:</b><br/>{ev_html}", code_block_style
+                    )
                 )
 
             # Remediation

@@ -20,7 +20,15 @@ logger = logging.getLogger(__name__)
 
 # Common parameter names that indicate file handling or administrative controls
 PATH_PARAM_NAMES = {"file", "path", "doc", "page", "template", "view", "include", "read", "load"}
-TAMPER_PARAM_NAMES = {"role", "admin", "debug", "is_admin", "privilege", "superuser", "access_level"}
+TAMPER_PARAM_NAMES = {
+    "role",
+    "admin",
+    "debug",
+    "is_admin",
+    "privilege",
+    "superuser",
+    "access_level",
+}
 
 
 class InputTestingAnalyzer(BaseAnalyzer):
@@ -60,7 +68,10 @@ class InputTestingAnalyzer(BaseAnalyzer):
             if lower_name in PATH_PARAM_NAMES:
                 val = params[param_name][0] if params[param_name] else ""
                 # Check if the parameter value resembles a local path or filename
-                if any(ext in val.lower() for ext in (".txt", ".pdf", ".html", ".php", ".json", ".log", "/")):
+                if any(
+                    ext in val.lower()
+                    for ext in (".txt", ".pdf", ".html", ".php", ".json", ".log", "/")
+                ):
                     findings.append(
                         RawFinding(
                             rule_id="INPUT_PATH_TRAVERSAL_INDICATOR",
@@ -120,7 +131,16 @@ class InputTestingAnalyzer(BaseAnalyzer):
         # 3. Unhandled Server Error Indicators on Input (500 on valid requests)
         if response.status_code >= 500:
             body_text = response.text.lower()
-            if any(err_kw in body_text for err_kw in ("exception", "stack trace", "traceback", "fatal error", "syntax error")):
+            if any(
+                err_kw in body_text
+                for err_kw in (
+                    "exception",
+                    "stack trace",
+                    "traceback",
+                    "fatal error",
+                    "syntax error",
+                )
+            ):
                 findings.append(
                     RawFinding(
                         rule_id="INPUT_UNHANDLED_EXCEPTION_ON_REQUEST",

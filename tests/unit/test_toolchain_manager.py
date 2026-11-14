@@ -1,4 +1,5 @@
 """Unit tests for the ToolchainManager: manifest verification, unprivileged execution, and safe install boundaries."""
+
 from __future__ import annotations
 
 import pytest
@@ -31,8 +32,12 @@ def test_manifest_pinned_versions_and_checksums():
         assert manifest.name == tool_name
         assert manifest.pinned_version.strip() != "", f"{tool_name} must have a pinned version"
         if manifest.sha256_checksum is not None:
-            assert len(manifest.sha256_checksum) == 64, f"{tool_name} must have a valid 64-char SHA-256 hex string"
-        assert manifest.download_url.startswith("https://"), f"{tool_name} must have an HTTPS download URL"
+            assert len(manifest.sha256_checksum) == 64, (
+                f"{tool_name} must have a valid 64-char SHA-256 hex string"
+            )
+        assert manifest.download_url.startswith("https://"), (
+            f"{tool_name} must have an HTTPS download URL"
+        )
         assert manifest.license_name.strip() != "", f"{tool_name} must specify a license"
 
 
@@ -104,6 +109,7 @@ def test_tools_api_endpoints(client: TestClient):
 def test_nmap_adapter_unprivileged_safe_flags():
     """Verify Nmap adapter uses unprivileged -sT mode and XML output format."""
     from bountypilot.recon.adapters.nmap import NmapAdapter
+
     adapter = NmapAdapter()
     assert adapter.binary_name == "nmap"
     cmd = adapter._build_command("nmap.exe", "127.0.0.1", [80, 443])

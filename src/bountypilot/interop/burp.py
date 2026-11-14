@@ -93,7 +93,9 @@ def parse_burp_xml_issues(xml_content: str, engagement_id: str) -> list[Finding]
             protocol = "https" if ":443" in host else "http"
             full_url = f"{protocol}://{host}{path}"
 
-        description = issue_detail or issue_background or f"Burp Suite reported {name} on {full_url}."
+        description = (
+            issue_detail or issue_background or f"Burp Suite reported {name} on {full_url}."
+        )
         remediation = (
             remediation_detail
             or remediation_background
@@ -219,17 +221,23 @@ def export_findings_to_burp_xml(findings: list[Finding]) -> str:
         lines.append(f"    <serialNumber>{escape(finding.finding_id)}</serialNumber>")
         lines.append(f"    <type>{escape(finding.rule_id)}</type>")
         lines.append(f"    <name>{escape(finding.title)}</name>")
-        lines.append(f"    <host ip=\"127.0.0.1\">{escape(target_url)}</host>")
+        lines.append(f'    <host ip="127.0.0.1">{escape(target_url)}</host>')
         lines.append(f"    <path>{escape(target_url)}</path>")
         lines.append(f"    <location>{escape(target_url)}</location>")
         lines.append(f"    <severity>{escape(finding.severity.value.capitalize())}</severity>")
-        lines.append(f"    <confidence>{escape('Certain' if finding.confidence == Confidence.CONFIRMED else 'Firm')}</confidence>")
+        lines.append(
+            f"    <confidence>{escape('Certain' if finding.confidence == Confidence.CONFIRMED else 'Firm')}</confidence>"
+        )
         lines.append(f"    <issueBackground>{escape(finding.description)}</issueBackground>")
-        lines.append(f"    <remediationBackground>{escape(finding.remediation or '')}</remediationBackground>")
+        lines.append(
+            f"    <remediationBackground>{escape(finding.remediation or '')}</remediationBackground>"
+        )
 
         if finding.evidence_items:
             lines.append("    <requestresponse>")
-            lines.append(f"      <response base64=\"false\">{escape(finding.evidence_items[0].snippet)}</response>")
+            lines.append(
+                f'      <response base64="false">{escape(finding.evidence_items[0].snippet)}</response>'
+            )
             lines.append("    </requestresponse>")
 
         lines.append("  </issue>")
@@ -261,10 +269,7 @@ def export_findings_to_json(findings: list[Finding]) -> list[dict[str, Any]]:
             "status": f.status.value,
             "first_observed": f.first_observed.isoformat() if f.first_observed else None,
             "last_observed": f.last_observed.isoformat() if f.last_observed else None,
-            "evidence": [
-                {"url": item.url, "snippet": item.snippet}
-                for item in f.evidence_items
-            ],
+            "evidence": [{"url": item.url, "snippet": item.snippet} for item in f.evidence_items],
         }
         for f in findings
     ]

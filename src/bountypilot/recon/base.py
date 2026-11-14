@@ -139,7 +139,9 @@ class ToolAdapter(ABC):
             tools_dir / self.binary_name / f"{self.binary_name}.exe",
             tools_dir / f"{self.binary_name}.exe",
             tools_dir / self.binary_name / self.binary_name,
-            Path("C:/Program Files (x86)") / self.binary_name.capitalize() / f"{self.binary_name}.exe",
+            Path("C:/Program Files (x86)")
+            / self.binary_name.capitalize()
+            / f"{self.binary_name}.exe",
             Path("C:/Program Files (x86)") / self.binary_name / f"{self.binary_name}.exe",
             Path("C:/Program Files") / self.binary_name.capitalize() / f"{self.binary_name}.exe",
             Path("C:/Program Files") / self.binary_name / f"{self.binary_name}.exe",
@@ -236,7 +238,9 @@ class ToolAdapter(ABC):
 
         # Sanitize command args for logging (mask passwords/tokens)
         sanitized_args = [
-            arg if not re.search(r"(?:key|token|secret|password|auth)=", arg, re.IGNORECASE) else "[REDACTED]"
+            arg
+            if not re.search(r"(?:key|token|secret|password|auth)=", arg, re.IGNORECASE)
+            else "[REDACTED]"
             for arg in cmd
         ]
 

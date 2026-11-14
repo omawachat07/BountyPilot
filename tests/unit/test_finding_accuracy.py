@@ -124,7 +124,9 @@ def test_endpoint_404_rejection_for_exposure_and_headers() -> None:
         text="<html><body>401 Unauthorized</body></html>",
     )
     findings_401 = headers_analyzer.analyze(resp_401)
-    assert len(findings_401) > 0, "401 Unauthorized endpoints should be analyzed for missing security headers"
+    assert len(findings_401) > 0, (
+        "401 Unauthorized endpoints should be analyzed for missing security headers"
+    )
 
     resp_403 = GuardedResponse(
         url="http://127.0.0.1:3000/private",
@@ -134,7 +136,9 @@ def test_endpoint_404_rejection_for_exposure_and_headers() -> None:
         text="<html><body>403 Forbidden</body></html>",
     )
     findings_403 = headers_analyzer.analyze(resp_403)
-    assert len(findings_403) > 0, "403 Forbidden endpoints should be analyzed for missing security headers"
+    assert len(findings_403) > 0, (
+        "403 Forbidden endpoints should be analyzed for missing security headers"
+    )
 
     # 4. Test FindingCorrelator filters 404 endpoints out of affected URLs
     raw_mixed = [
@@ -215,7 +219,9 @@ def test_localhost_http_local_lab_environment_aware_severity() -> None:
 
     assert len(findings) == 1
     f = findings[0]
-    assert f.severity == Severity.LOW, "Local lab loopback cleartext HTTP must be adjusted to Low severity"
+    assert f.severity == Severity.LOW, (
+        "Local lab loopback cleartext HTTP must be adjusted to Low severity"
+    )
     assert f.environmental_context == "local-lab"
     assert "Local Lab Environment" in f.title
     assert "loopback" in f.description.lower()
@@ -278,10 +284,16 @@ def test_preference_cookie_downgraded_confidence_and_severity() -> None:
     )
     raw_findings = analyzer.analyze(resp)
 
-    httponly_finding = next((f for f in raw_findings if f.rule_id == "COOKIE_MISSING_HTTPONLY"), None)
+    httponly_finding = next(
+        (f for f in raw_findings if f.rule_id == "COOKIE_MISSING_HTTPONLY"), None
+    )
     assert httponly_finding is not None
-    assert httponly_finding.severity == Severity.INFORMATIONAL, "Preference cookie missing HttpOnly must be Informational"
-    assert httponly_finding.confidence == Confidence.INFORMATIONAL, "Preference cookie confidence must be Informational"
+    assert httponly_finding.severity == Severity.INFORMATIONAL, (
+        "Preference cookie missing HttpOnly must be Informational"
+    )
+    assert httponly_finding.confidence == Confidence.INFORMATIONAL, (
+        "Preference cookie confidence must be Informational"
+    )
     assert "Preference Cookie" in httponly_finding.title
     assert "account takeover" not in httponly_finding.impact.lower()
     assert "session hijacking" not in httponly_finding.impact.lower()
@@ -313,11 +325,16 @@ def test_authentication_cookie_retains_appropriate_severity() -> None:
     assert sec_finding.confidence == Confidence.CONFIRMED
 
     # 2. HttpOnly missing on session cookie
-    httponly_finding = next((f for f in raw_findings if f.rule_id == "COOKIE_MISSING_HTTPONLY"), None)
+    httponly_finding = next(
+        (f for f in raw_findings if f.rule_id == "COOKIE_MISSING_HTTPONLY"), None
+    )
     assert httponly_finding is not None
     assert httponly_finding.confidence == Confidence.CONFIRMED
     assert "session" in httponly_finding.title.lower()
-    assert "account takeover" in httponly_finding.impact.lower() or "session" in httponly_finding.impact.lower()
+    assert (
+        "account takeover" in httponly_finding.impact.lower()
+        or "session" in httponly_finding.impact.lower()
+    )
 
 
 def test_wildcard_cors_with_credentials_browser_rejection() -> None:
@@ -325,6 +342,7 @@ def test_wildcard_cors_with_credentials_browser_rejection() -> None:
     Scenario 7: Wildcard CORS with credentials (Access-Control-Allow-Origin: * and Access-Control-Allow-Credentials: true).
     Must evaluate headers together, explain browser rejection, and avoid false claims of credential theft.
     """
+
     class MockCorsClient:
         def options(self, url: str, headers: dict | None = None) -> GuardedResponse:
             _ = headers
@@ -486,7 +504,9 @@ def test_evidence_redaction_and_response_status_persistence() -> None:
     raw_snippet = "Set-Cookie: session=secret_token_12345; Password=SuperSecret123!; Authorization: Bearer abcde.fghij.klmno"
     sanitized = sanitize_text_snippet(raw_snippet)
     assert "SuperSecret123!" not in sanitized, "Passwords must be redacted from evidence snippets"
-    assert "abcde.fghij.klmno" not in sanitized, "Bearer tokens must be redacted from evidence snippets"
+    assert "abcde.fghij.klmno" not in sanitized, (
+        "Bearer tokens must be redacted from evidence snippets"
+    )
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_path = os.path.join(tmp_dir, "test.db")
@@ -561,7 +581,9 @@ def test_evidence_redaction_and_response_status_persistence() -> None:
         assert len(retrieved.evidence_items) == 1
 
         ev = retrieved.evidence_items[0]
-        assert ev.response_status == 200, "Response status must be preserved in SQLite evidence record"
+        assert ev.response_status == 200, (
+            "Response status must be preserved in SQLite evidence record"
+        )
         assert ev.method == "GET", "HTTP method must be preserved in SQLite evidence record"
         assert "SuperSecret123!" not in ev.snippet, "Stored snippet must remain redacted"
         db.close()

@@ -374,7 +374,17 @@ class ToolchainManager:
         try:
             curl_bin = shutil.which("curl") or "curl.exe"
             subprocess.run(
-                [curl_bin, "-L", "--fail", "--retry", "3", "-s", "-o", str(archive_path), tool_def.download_url],
+                [
+                    curl_bin,
+                    "-L",
+                    "--fail",
+                    "--retry",
+                    "3",
+                    "-s",
+                    "-o",
+                    str(archive_path),
+                    tool_def.download_url,
+                ],
                 check=True,
                 timeout=300,
             )
@@ -382,7 +392,11 @@ class ToolchainManager:
             try:
                 with (
                     httpx.Client(follow_redirects=True, timeout=300.0) as client,
-                    client.stream("GET", tool_def.download_url, headers={"User-Agent": "BountyPilot/2.0 Managed Toolchain"}) as response,
+                    client.stream(
+                        "GET",
+                        tool_def.download_url,
+                        headers={"User-Agent": "BountyPilot/2.0 Managed Toolchain"},
+                    ) as response,
                 ):
                     response.raise_for_status()
                     with open(archive_path, "wb") as out_file:
@@ -414,8 +428,14 @@ class ToolchainManager:
                 with zipfile.ZipFile(archive_path, "r") as zf:
                     for member in zf.namelist():
                         # Protect against zip slip
-                        if member.endswith(tool_def.binary_name) or os.path.basename(member) == tool_def.binary_name:
-                            with zf.open(member) as source, open(target_dir / tool_def.binary_name, "wb") as target_file:
+                        if (
+                            member.endswith(tool_def.binary_name)
+                            or os.path.basename(member) == tool_def.binary_name
+                        ):
+                            with (
+                                zf.open(member) as source,
+                                open(target_dir / tool_def.binary_name, "wb") as target_file,
+                            ):
                                 shutil.copyfileobj(source, target_file)
             else:
                 shutil.move(str(archive_path), str(target_dir / tool_def.binary_name))
@@ -481,7 +501,9 @@ class ToolchainManager:
             try:
                 with (
                     httpx.Client(follow_redirects=True, timeout=300.0) as client,
-                    client.stream("GET", url, headers={"User-Agent": "BountyPilot/2.0 Managed Toolchain"}) as resp,
+                    client.stream(
+                        "GET", url, headers={"User-Agent": "BountyPilot/2.0 Managed Toolchain"}
+                    ) as resp,
                 ):
                     resp.raise_for_status()
                     with open(archive_path, "wb") as f:
@@ -550,12 +572,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="BountyPilot Managed Security Toolchain CLI")
     subparsers = parser.add_subparsers(dest="command")
 
-    preview_cmd = subparsers.add_parser("preview", help="Preview installation dry-run for managed tools")
-    preview_cmd.add_argument("tools", nargs="*", default=["subfinder", "dnsx", "httpx", "katana", "nuclei"])
+    preview_cmd = subparsers.add_parser(
+        "preview", help="Preview installation dry-run for managed tools"
+    )
+    preview_cmd.add_argument(
+        "tools", nargs="*", default=["subfinder", "dnsx", "httpx", "katana", "nuclei"]
+    )
 
-    install_cmd = subparsers.add_parser("install", help="Install managed tools with explicit confirmation")
+    install_cmd = subparsers.add_parser(
+        "install", help="Install managed tools with explicit confirmation"
+    )
     install_cmd.add_argument("tools", nargs="+", help="Tool name(s) or 'batch1' or 'templates'")
-    install_cmd.add_argument("--confirm", action="store_true", help="Authorize download and installation")
+    install_cmd.add_argument(
+        "--confirm", action="store_true", help="Authorize download and installation"
+    )
 
     subparsers.add_parser("list", help="List all managed tools and availability status")
 

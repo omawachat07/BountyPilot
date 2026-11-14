@@ -94,22 +94,36 @@ def get_dashboard_overview(
     if eng_ids:
         placeholders = ",".join("?" for _ in eng_ids)
 
-        cur.execute(f"SELECT count(*) FROM discovered_assets WHERE engagement_id IN ({placeholders})", eng_ids)
+        cur.execute(
+            f"SELECT count(*) FROM discovered_assets WHERE engagement_id IN ({placeholders})",
+            eng_ids,
+        )
         subdomains_count = cur.fetchone()[0]
 
-        cur.execute(f"SELECT count(*) FROM dns_records WHERE engagement_id IN ({placeholders})", eng_ids)
+        cur.execute(
+            f"SELECT count(*) FROM dns_records WHERE engagement_id IN ({placeholders})", eng_ids
+        )
         dns_count = cur.fetchone()[0]
 
-        cur.execute(f"SELECT count(*) FROM port_services WHERE engagement_id IN ({placeholders})", eng_ids)
+        cur.execute(
+            f"SELECT count(*) FROM port_services WHERE engagement_id IN ({placeholders})", eng_ids
+        )
         ports_count = cur.fetchone()[0]
 
-        cur.execute(f"SELECT count(*) FROM technology_fingerprints WHERE engagement_id IN ({placeholders})", eng_ids)
+        cur.execute(
+            f"SELECT count(*) FROM technology_fingerprints WHERE engagement_id IN ({placeholders})",
+            eng_ids,
+        )
         tech_count = cur.fetchone()[0]
 
-        cur.execute(f"SELECT count(*) FROM endpoints WHERE engagement_id IN ({placeholders})", eng_ids)
+        cur.execute(
+            f"SELECT count(*) FROM endpoints WHERE engagement_id IN ({placeholders})", eng_ids
+        )
         endpoints_count = cur.fetchone()[0]
 
-        cur.execute(f"SELECT count(*) FROM assessment_runs WHERE engagement_id IN ({placeholders})", eng_ids)
+        cur.execute(
+            f"SELECT count(*) FROM assessment_runs WHERE engagement_id IN ({placeholders})", eng_ids
+        )
         assessment_runs_count = cur.fetchone()[0]
 
         cur.execute(
@@ -123,7 +137,11 @@ def get_dashboard_overview(
         failed_checks_count = cur.fetchone()[0]
 
     # Live hosts count is number of distinct hostnames with live endpoints or open ports
-    live_hosts = len({e.target_definition.hostname for e in engagements}) if endpoints_count > 0 or ports_count > 0 else 0
+    live_hosts = (
+        len({e.target_definition.hostname for e in engagements})
+        if endpoints_count > 0 or ports_count > 0
+        else 0
+    )
 
     # Findings metrics
     all_findings = []
@@ -144,11 +162,11 @@ def get_dashboard_overview(
         1 for f in all_findings if f.confidence == Confidence.MANUAL_VERIFICATION
     )
     confirmed_findings = sum(
-        1 for f in all_findings if f.confidence == Confidence.CONFIRMED or f.status == FindingStatus.OPEN
+        1
+        for f in all_findings
+        if f.confidence == Confidence.CONFIRMED or f.status == FindingStatus.OPEN
     )
-    resolved_findings = sum(
-        1 for f in all_findings if f.status == FindingStatus.RESOLVED
-    )
+    resolved_findings = sum(1 for f in all_findings if f.status == FindingStatus.RESOLVED)
 
     is_empty = len(programs) == 0 and len(engagements) == 0 and len(all_findings) == 0
 

@@ -1,12 +1,15 @@
 """Automated installation script for Batch 1 tools and Nuclei templates."""
+
 import json
 import logging
 import sys
 import time
-from bountypilot.tools.manager import ToolchainManager, PINNED_TOOLS
+
+from bountypilot.tools.manager import PINNED_TOOLS, ToolchainManager
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("Batch1Installer")
+
 
 def install_batch1() -> None:
     mgr = ToolchainManager()
@@ -53,6 +56,7 @@ def install_batch1() -> None:
     print("  Batch 1 Installation Complete!")
     print("=================================================================")
     print(json.dumps(results, indent=2))
+
 
 if __name__ == "__main__":
     install_batch1()

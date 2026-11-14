@@ -1,4 +1,5 @@
 """Unit tests for Program scope management, wildcard matching, CIDR ranges, and authorization lifecycle."""
+
 from __future__ import annotations
 
 import datetime
@@ -283,7 +284,9 @@ def test_programs_api_lifecycle(client: TestClient):
     !billing.example.com
     !admin.example.com
     """
-    import_resp = client.post(f"/api/programs/{prog_id}/import-scope", json={"scope_text": scope_text})
+    import_resp = client.post(
+        f"/api/programs/{prog_id}/import-scope", json={"scope_text": scope_text}
+    )
     assert import_resp.status_code == 200
     import_res = import_resp.json()
     assert import_res["created_targets_count"] >= 1

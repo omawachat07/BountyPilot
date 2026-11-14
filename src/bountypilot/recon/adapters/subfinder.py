@@ -124,7 +124,10 @@ class SubfinderAdapter(ToolAdapter):
         result.metadata["assets"] = discovered_assets
         result.metadata["assets_count"] = len(discovered_assets)
 
-        if result.status in (ExecutionStatus.FAILED, ExecutionStatus.TIMED_OUT) and discovered_assets:
+        if (
+            result.status in (ExecutionStatus.FAILED, ExecutionStatus.TIMED_OUT)
+            and discovered_assets
+        ):
             result.status = ExecutionStatus.PARTIALLY_COMPLETED
 
         return result

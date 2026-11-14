@@ -97,9 +97,12 @@ class PassiveSubdomainDiscovery:
             return []
 
         import ipaddress
+
         try:
             ipaddress.ip_address(clean_domain)
-            logger.info("Target %s is an IP address; skipping CRT.sh certificate search.", clean_domain)
+            logger.info(
+                "Target %s is an IP address; skipping CRT.sh certificate search.", clean_domain
+            )
             return []
         except ValueError:
             pass

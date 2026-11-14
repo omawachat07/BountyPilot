@@ -277,9 +277,7 @@ class FindingCorrelator:
             f.is_primary = True
 
         # 2. Cookie Security Flags Correlation (per cookie)
-        cookie_findings: list[Finding] = [
-            f for f in findings if f.rule_id.startswith("COOKIE_")
-        ]
+        cookie_findings: list[Finding] = [f for f in findings if f.rule_id.startswith("COOKIE_")]
         cookies_grouped: dict[str, list[Finding]] = defaultdict(list)
         for cf in cookie_findings:
             c_name = extract_cookie_name_from_finding(
@@ -301,7 +299,7 @@ class FindingCorrelator:
             for idx, cf in enumerate(c_findings):
                 cf.root_cause_id = rc_id
                 cf.root_cause_title = rc_title
-                cf.is_primary = (idx == 0)
+                cf.is_primary = idx == 0
                 cf.correlated_finding_ids = [fid for fid in all_c_ids if fid != cf.finding_id]
 
         # 3. Defensive Security Headers
@@ -336,7 +334,7 @@ class FindingCorrelator:
             if not cf.root_cause_id:
                 cf.root_cause_id = "RC-CORS-POLICY"
                 cf.root_cause_title = "Cross-Origin Resource Sharing (CORS) Policy Configuration"
-                cf.is_primary = (idx == 0)
+                cf.is_primary = idx == 0
                 cf.correlated_finding_ids = [fid for fid in all_cors_ids if fid != cf.finding_id]
 
         # 5. Technology & Version Disclosure

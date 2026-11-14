@@ -18,7 +18,9 @@ from bountypilot.recon.adapters import (
 from bountypilot.recon.base import ExecutionStatus
 
 
-def _create_mock_popen(stdout_text: str = "", stderr_text: str = "", returncode: int = 0) -> MagicMock:
+def _create_mock_popen(
+    stdout_text: str = "", stderr_text: str = "", returncode: int = 0
+) -> MagicMock:
     proc = MagicMock()
     proc.stdout = io.StringIO(stdout_text)
     proc.stderr = io.StringIO(stderr_text)
@@ -258,4 +260,3 @@ def test_nuclei_strict_oast_suppression_and_lockout_exclusion() -> None:
         assert "-no-interactsh" in cmd
         assert "-duc" in cmd
         assert "-exclude-tags" in cmd
-

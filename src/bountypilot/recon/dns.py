@@ -195,9 +195,7 @@ class DNSReconEngine:
         dmarc_host = f"_dmarc.{domain}"
         dmarc_recs, _ = self.query_record_type(dmarc_host, "TXT", engagement_id, "recon_dns")
 
-        valid_dmarc = [
-            r.record_value for r in dmarc_recs if "v=dmarc1" in r.record_value.lower()
-        ]
+        valid_dmarc = [r.record_value for r in dmarc_recs if "v=dmarc1" in r.record_value.lower()]
 
         if not valid_dmarc:
             return DNSObservation(

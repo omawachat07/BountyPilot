@@ -96,7 +96,9 @@ def test_export_findings_to_burp_xml() -> None:
         severity=Severity.HIGH,
         confidence=Confidence.CONFIRMED,
         affected_urls=["http://127.0.0.1:3000/api/search"],
-        evidence_items=[EvidenceItem(url="http://127.0.0.1:3000/api/search", snippet="SELECT * FROM users")],
+        evidence_items=[
+            EvidenceItem(url="http://127.0.0.1:3000/api/search", snippet="SELECT * FROM users")
+        ],
         detection_method="Native Engine",
         reproduction_steps="GET /api/search?id='",
         impact="Database data exposure",

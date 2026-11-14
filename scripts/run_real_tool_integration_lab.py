@@ -6,7 +6,6 @@ when tools are installed in PATH. Reports honest availability and execution tele
 
 import http.server
 import logging
-import socketserver
 import threading
 import time
 
@@ -58,7 +57,9 @@ class LabTargetHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Server", "BountyPilot-Lab/1.0")
             self.end_headers()
-            self.wfile.write(b"<html><head><title>BountyPilot Authorized Lab</title></head><body><h1>Lab Target</h1></body></html>")
+            self.wfile.write(
+                b"<html><head><title>BountyPilot Authorized Lab</title></head><body><h1>Lab Target</h1></body></html>"
+            )
 
     def log_message(self, format: str, *args: object) -> None:
         pass  # Suppress console logging during lab execution
@@ -138,7 +139,9 @@ def run_integration_procedure() -> None:
         print("  --> Executing real 'httpx' CLI probe...")
         AdapterSecurityEnforcer.validate_adapter_execution(eng, target_def.normalized_url, guard)
         res = httpx_adapter.run(target=target_def.normalized_url, engagement_id=eng.engagement_id)
-        print(f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s")
+        print(
+            f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s"
+        )
         print(f"      Discovered Endpoints: {len(res.metadata.get('endpoints', []))}")
 
     # 2. Katana Crawler
@@ -146,8 +149,12 @@ def run_integration_procedure() -> None:
     if katana_adapter.is_available:
         print("  --> Executing real 'katana' web crawler...")
         AdapterSecurityEnforcer.validate_adapter_execution(eng, target_def.normalized_url, guard)
-        res = katana_adapter.run(target=target_def.normalized_url, engagement_id=eng.engagement_id, crawl_timeout=15.0)
-        print(f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s")
+        res = katana_adapter.run(
+            target=target_def.normalized_url, engagement_id=eng.engagement_id, crawl_timeout=15.0
+        )
+        print(
+            f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s"
+        )
         print(f"      Discovered Routes: {len(res.metadata.get('endpoints', []))}")
 
     # 3. Naabu Port Scanner
@@ -156,7 +163,9 @@ def run_integration_procedure() -> None:
         print("  --> Executing real 'naabu' TCP connect scan on port 18080...")
         AdapterSecurityEnforcer.validate_adapter_execution(eng, LAB_HOST, guard, ports=[LAB_PORT])
         res = naabu_adapter.run(target=LAB_HOST, engagement_id=eng.engagement_id, ports=[LAB_PORT])
-        print(f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s")
+        print(
+            f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s"
+        )
         print(f"      Open Ports Found: {[p.port for p in res.metadata.get('ports', [])]}")
 
     # 4. Nmap Security Scanner
@@ -165,7 +174,9 @@ def run_integration_procedure() -> None:
         print("  --> Executing real 'nmap' unprivileged TCP connect scan (-sT)...")
         AdapterSecurityEnforcer.validate_adapter_execution(eng, LAB_HOST, guard, ports=[LAB_PORT])
         res = nmap_adapter.run(target=LAB_HOST, engagement_id=eng.engagement_id, ports=[LAB_PORT])
-        print(f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s")
+        print(
+            f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s"
+        )
         print(f"      Services Detected: {[p.service_name for p in res.metadata.get('ports', [])]}")
 
     # 3. Nuclei
@@ -174,8 +185,15 @@ def run_integration_procedure() -> None:
         print("  --> Executing real 'nuclei' template scan...")
         policy = NucleiTemplatePolicy(allowed_tags=["exposure", "config"], disable_interactsh=True)
         AdapterSecurityEnforcer.validate_adapter_execution(eng, target_def.normalized_url, guard)
-        res = nuclei_adapter.run(target=target_def.normalized_url, engagement_id=eng.engagement_id, policy=policy, timeout=45.0)
-        print(f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s")
+        res = nuclei_adapter.run(
+            target=target_def.normalized_url,
+            engagement_id=eng.engagement_id,
+            policy=policy,
+            timeout=45.0,
+        )
+        print(
+            f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s"
+        )
         print(f"      Findings Identified: {len(res.metadata.get('findings', []))}")
 
     # 4. Dnsx & Subfinder (Passive/Domain based)

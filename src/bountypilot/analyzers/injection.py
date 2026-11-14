@@ -60,7 +60,18 @@ COMMAND_ERROR_PATTERNS = [
 ]
 
 # SSRF parameter candidates
-SSRF_PARAM_NAMES = {"url", "dest", "destination", "redirect", "uri", "target", "feed", "host", "endpoint", "webhook"}
+SSRF_PARAM_NAMES = {
+    "url",
+    "dest",
+    "destination",
+    "redirect",
+    "uri",
+    "target",
+    "feed",
+    "host",
+    "endpoint",
+    "webhook",
+}
 
 
 class InjectionAnalyzer(BaseAnalyzer):
@@ -98,11 +109,16 @@ class InjectionAnalyzer(BaseAnalyzer):
         for pattern, db_engine in SQL_ERROR_PATTERNS:
             match = re.search(pattern, lower_body)
             if match:
-                matched_snippet = body_text[max(0, match.start() - 40) : min(len(body_text), match.end() + 60)]
+                matched_snippet = body_text[
+                    max(0, match.start() - 40) : min(len(body_text), match.end() + 60)
+                ]
                 is_syntax_confirmed = any(
-                    kw in lower_body for kw in ("syntax error", "sqlexception", "unclosed quotation mark")
+                    kw in lower_body
+                    for kw in ("syntax error", "sqlexception", "unclosed quotation mark")
                 )
-                rule_id = "INJ_SQL_SYNTAX_ERROR" if is_syntax_confirmed else "INJ_SQL_ERROR_INDICATOR"
+                rule_id = (
+                    "INJ_SQL_SYNTAX_ERROR" if is_syntax_confirmed else "INJ_SQL_ERROR_INDICATOR"
+                )
                 confidence = Confidence.CONFIRMED if is_syntax_confirmed else Confidence.LIKELY
 
                 findings.append(
@@ -137,7 +153,9 @@ class InjectionAnalyzer(BaseAnalyzer):
         for pattern, shell_type in COMMAND_ERROR_PATTERNS:
             match = re.search(pattern, lower_body)
             if match:
-                matched_snippet = body_text[max(0, match.start() - 40) : min(len(body_text), match.end() + 60)]
+                matched_snippet = body_text[
+                    max(0, match.start() - 40) : min(len(body_text), match.end() + 60)
+                ]
                 findings.append(
                     RawFinding(
                         rule_id="INJ_COMMAND_ERROR_INDICATOR",

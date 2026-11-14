@@ -111,14 +111,16 @@ class AIService:
                     f"Finding '{finding.title}' was detected by rule {finding.rule_id} via {finding.detection_method}. "
                     "AI provider is not configured; this is an automated heuristic explanation based on the OWASP/WSTG catalog."
                 ),
-                impact_analysis=finding.impact or "Security misconfiguration or sensitive information exposure.",
+                impact_analysis=finding.impact
+                or "Security misconfiguration or sensitive information exposure.",
                 safe_verification_steps=[
                     "1. Issue a single guarded HEAD or GET request using BountyPilot's Fix & Retest engine.",
                     "2. Inspect the HTTP response headers and body diff against the baseline evidence.",
                     "3. Verify that sensitive tokens or missing headers are properly addressed.",
                 ],
                 remediation_recommendations=[
-                    finding.remediation or "Consult OWASP guidelines for hardening server configurations.",
+                    finding.remediation
+                    or "Consult OWASP guidelines for hardening server configurations.",
                 ],
                 priority_assessment=finding.severity.value,
                 is_ai_generated=False,
@@ -141,7 +143,8 @@ class AIService:
                 "Ensure no state-changing payloads or destructive tests are executed.",
             ],
             remediation_recommendations=[
-                finding.remediation or "Apply principle of least privilege and strict input/output validation.",
+                finding.remediation
+                or "Apply principle of least privilege and strict input/output validation.",
                 "Ensure security headers (CSP, HSTS, X-Content-Type-Options) are strictly enforced.",
             ],
             priority_assessment=finding.severity.value,
@@ -169,19 +172,29 @@ class AIService:
             # Check if target is loopback / HTTP lab
             url = finding.affected_urls[0] if finding.affected_urls else ""
             if "127.0.0.1" in url or "localhost" in url:
-                fp_indicators.append("Observed on HTTP loopback address. Browsers suppress Secure flag requirement on localhost.")
+                fp_indicators.append(
+                    "Observed on HTTP loopback address. Browsers suppress Secure flag requirement on localhost."
+                )
             else:
                 risk_factors.append("Cookie transmitted without Secure flag over network.")
 
         if "INJ_" in rule:
             if finding.confidence.value.lower() == "informational":
-                fp_indicators.append("Detection based on generic parameter name pattern rather than response reflection or SQL error syntax.")
-                missing_evidence.append("Active safe single-quote probe to verify if database error or syntax exception is returned.")
+                fp_indicators.append(
+                    "Detection based on generic parameter name pattern rather than response reflection or SQL error syntax."
+                )
+                missing_evidence.append(
+                    "Active safe single-quote probe to verify if database error or syntax exception is returned."
+                )
             else:
-                risk_factors.append("Confirmed database error syntax or reflection observed in response body.")
+                risk_factors.append(
+                    "Confirmed database error syntax or reflection observed in response body."
+                )
 
         if "SEC_HDR" in rule:
-            risk_factors.append("Browser client-side defense in depth is reduced without this header.")
+            risk_factors.append(
+                "Browser client-side defense in depth is reduced without this header."
+            )
 
         is_likely_fp = len(fp_indicators) > len(risk_factors) and not has_evidence
         confidence_score = 0.85 if is_likely_fp else 0.30
@@ -203,7 +216,8 @@ class AIService:
             is_likely_false_positive=is_likely_fp,
             confidence_score=confidence_score,
             risk_factors=risk_factors or ["Standard security rule violation."],
-            false_positive_indicators=fp_indicators or ["No obvious false positive indicators found."],
+            false_positive_indicators=fp_indicators
+            or ["No obvious false positive indicators found."],
             missing_evidence=missing_evidence or ["Evidence is sufficient for standard triage."],
             triage_verdict=verdict,
             analyst_action_recommendation=recommendation,
@@ -211,7 +225,9 @@ class AIService:
             provider=self.active_provider if self.is_available else "built-in triage engine",
         )
 
-    def generate_remediation(self, finding: Finding, _framework: str = "auto") -> AIRemediationGuidance:
+    def generate_remediation(
+        self, finding: Finding, _framework: str = "auto"
+    ) -> AIRemediationGuidance:
         """
         Generate multi-language code snippets and configuration hardening instructions.
         """
@@ -221,17 +237,17 @@ class AIService:
 
         if "SEC_HDR" in rule or "HEADER" in rule:
             remediations["Nginx"] = (
-                "add_header X-Content-Type-Options \"nosniff\" always;\n"
-                "add_header X-Frame-Options \"DENY\" always;\n"
+                'add_header X-Content-Type-Options "nosniff" always;\n'
+                'add_header X-Frame-Options "DENY" always;\n'
                 "add_header Content-Security-Policy \"default-src 'self'; script-src 'self'\" always;\n"
-                "add_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;"
+                'add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;'
             )
             remediations["FastAPI / Python"] = (
-                "@app.middleware(\"http\")\n"
+                '@app.middleware("http")\n'
                 "async def add_security_headers(request: Request, call_next):\n"
                 "    response = await call_next(request)\n"
-                "    response.headers[\"X-Content-Type-Options\"] = \"nosniff\"\n"
-                "    response.headers[\"X-Frame-Options\"] = \"DENY\"\n"
+                '    response.headers["X-Content-Type-Options"] = "nosniff"\n'
+                '    response.headers["X-Frame-Options"] = "DENY"\n'
                 "    return response"
             )
             remediations["Express / Node.js"] = (
@@ -267,11 +283,11 @@ class AIService:
             )
             remediations["Python (FastAPI)"] = (
                 "response.set_cookie(\n"
-                "    key=\"session\",\n"
+                '    key="session",\n'
                 "    value=token,\n"
                 "    httponly=True,\n"
                 "    secure=True,\n"
-                "    samesite=\"lax\"\n"
+                '    samesite="lax"\n'
                 ")"
             )
             config_steps = [
@@ -303,7 +319,9 @@ class AIService:
             provider=self.active_provider if self.is_available else "built-in remediation catalog",
         )
 
-    def assess_priority(self, finding: Finding, asset_criticality: str = "high") -> AIPriorityAssessment:
+    def assess_priority(
+        self, finding: Finding, asset_criticality: str = "high"
+    ) -> AIPriorityAssessment:
         """Score priority contextually according to asset criticality and exploitability."""
         orig_sev = finding.severity.value
         rec_priority = orig_sev
@@ -326,7 +344,8 @@ class AIService:
             finding_id=finding.finding_id,
             original_severity=orig_sev,
             recommended_priority=rec_priority,
-            business_impact=finding.impact or "Impact on confidentiality, integrity, or availability.",
+            business_impact=finding.impact
+            or "Impact on confidentiality, integrity, or availability.",
             exploitability_context=exploitability,
             justification=f"Assessment adjusted for asset criticality '{asset_criticality}' and detection method {finding.detection_method}.",
             is_ai_generated=self.is_available,

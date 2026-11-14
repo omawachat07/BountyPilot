@@ -30,7 +30,7 @@ def test_injection_analyzer_sql_error() -> None:
         url="http://127.0.0.1:3000/rest/products/search?q='",
         status_code=500,
         headers={"content-type": "text/html"},
-        text="SQLite3::SQLException: near \"'\": syntax error in SELECT * FROM Products",
+        text='SQLite3::SQLException: near "\'": syntax error in SELECT * FROM Products',
         method="GET",
     )
     findings = analyzer.analyze(resp)

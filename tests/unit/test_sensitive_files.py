@@ -5,7 +5,9 @@ from bountypilot.core.enums import Confidence, Severity
 from bountypilot.network.response import GuardedResponse
 
 
-def _make_response(url: str, text: str, content_type: str = "text/plain", status_code: int = 200) -> GuardedResponse:
+def _make_response(
+    url: str, text: str, content_type: str = "text/plain", status_code: int = 200
+) -> GuardedResponse:
     return GuardedResponse(
         url=url,
         status_code=status_code,
@@ -82,7 +84,9 @@ def test_backup_sql_detection() -> None:
 
 def test_robots_txt_disclosure() -> None:
     analyzer = SensitiveFilesAnalyzer()
-    defn = next(d for d in SENSITIVE_PATH_DEFINITIONS if d["rule_id"] == "INFO_ROBOTS_TXT_DISCLOSURE")
+    defn = next(
+        d for d in SENSITIVE_PATH_DEFINITIONS if d["rule_id"] == "INFO_ROBOTS_TXT_DISCLOSURE"
+    )
 
     resp = _make_response(
         url="https://target.local/robots.txt",

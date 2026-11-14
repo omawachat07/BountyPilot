@@ -29,18 +29,30 @@ from bountypilot.storage.repository import Repository
 logger = logging.getLogger(__name__)
 
 router = APIRouter(
-    prefix="/programs", tags=["Bug Bounty Programs & Scope"], dependencies=[Depends(rate_limit_guard)]
+    prefix="/programs",
+    tags=["Bug Bounty Programs & Scope"],
+    dependencies=[Depends(rate_limit_guard)],
 )
 
 
 class ProgramCreate(BaseModel):
     """Schema for registering a new bug bounty or client security program."""
 
-    name: str = Field(..., min_length=2, max_length=120, description="Program name, e.g. 'Acme Bug Bounty'")
-    description: str = Field(default="", max_length=1000, description="Program scope overview or rules of engagement")
-    platform: str = Field(default="HackerOne", description="Platform: HackerOne, Bugcrowd, Intigriti, Direct, Pentest")
-    policy_url: str | None = Field(default=None, description="URL to public program brief or disclosure policy")
-    contact_email: str | None = Field(default=None, description="Security contact email or triager address")
+    name: str = Field(
+        ..., min_length=2, max_length=120, description="Program name, e.g. 'Acme Bug Bounty'"
+    )
+    description: str = Field(
+        default="", max_length=1000, description="Program scope overview or rules of engagement"
+    )
+    platform: str = Field(
+        default="HackerOne", description="Platform: HackerOne, Bugcrowd, Intigriti, Direct, Pentest"
+    )
+    policy_url: str | None = Field(
+        default=None, description="URL to public program brief or disclosure policy"
+    )
+    contact_email: str | None = Field(
+        default=None, description="Security contact email or triager address"
+    )
 
 
 class ProgramResponse(BaseModel):
@@ -66,9 +78,16 @@ class ProgramDetailResponse(ProgramResponse):
 class ScopeImportRequest(BaseModel):
     """Raw scope definition import text."""
 
-    scope_text: str = Field(..., description="Newline-separated domains, wildcards (*.domain.com), CIDRs, or !exclusions")
-    target_name_prefix: str = Field(default="Imported Scope", description="Base name for created targets")
-    environment: str = Field(default="production", description="Environment mode for imported targets")
+    scope_text: str = Field(
+        ...,
+        description="Newline-separated domains, wildcards (*.domain.com), CIDRs, or !exclusions",
+    )
+    target_name_prefix: str = Field(
+        default="Imported Scope", description="Base name for created targets"
+    )
+    environment: str = Field(
+        default="production", description="Environment mode for imported targets"
+    )
 
 
 class ScopeExportResponse(BaseModel):
@@ -204,7 +223,11 @@ def import_scope(
             detail=f"Program '{program_id}' not found.",
         ) from None
 
-    lines = [ln.strip() for ln in payload.scope_text.splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    lines = [
+        ln.strip()
+        for ln in payload.scope_text.splitlines()
+        if ln.strip() and not ln.strip().startswith("#")
+    ]
 
     in_scope_urls: list[str] = []
     wildcards: list[str] = []

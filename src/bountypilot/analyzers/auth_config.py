@@ -65,7 +65,7 @@ class AuthConfigAnalyzer(BaseAnalyzer):
                     affected_url=response.url,
                     evidence=f"WWW-Authenticate: {www_auth}",
                     detection_method="Inspection of WWW-Authenticate header on HTTP transport",
-                    reproduction_steps=f"curl -s -i \"{response.url}\" | grep -i www-authenticate",
+                    reproduction_steps=f'curl -s -i "{response.url}" | grep -i www-authenticate',
                     impact="Credential theft and session hijacking by on-path network observers.",
                     remediation="Serve authentication endpoints exclusively over HTTPS with HTTP Strict Transport Security (HSTS).",
                     cwe_id="CWE-319",
@@ -127,8 +127,16 @@ class AuthConfigAnalyzer(BaseAnalyzer):
                         confidence=Confidence.CONFIRMED,
                         affected_url=response.url,
                         evidence=sanitize_text_snippet(
-                            re.search(r"""<form[^>]*>[\s\S]*?<input[^>]+type=["']password["'][^>]*>""", response.text, re.IGNORECASE).group(0)[:120]  # type: ignore[union-attr]
-                            if re.search(r"""<form[^>]*>[\s\S]*?<input[^>]+type=["']password["'][^>]*>""", response.text, re.IGNORECASE)
+                            re.search(
+                                r"""<form[^>]*>[\s\S]*?<input[^>]+type=["']password["'][^>]*>""",
+                                response.text,
+                                re.IGNORECASE,
+                            ).group(0)[:120]  # type: ignore[union-attr]
+                            if re.search(
+                                r"""<form[^>]*>[\s\S]*?<input[^>]+type=["']password["'][^>]*>""",
+                                response.text,
+                                re.IGNORECASE,
+                            )
                             else "<input type='password'>"
                         ),
                         detection_method="HTML password field detection on cleartext HTTP scheme",

@@ -18,7 +18,7 @@ from bountypilot.reporting.pdf_reporter import generate_pdf_report
 from bountypilot.scope.guard import ScopeGuard
 from bountypilot.storage.database import Database
 from bountypilot.storage.repository import Repository
-from scripts.juice_shop_lab import CONFIG_STATE, start_juice_shop_server
+from scripts.juice_shop_lab import start_juice_shop_server
 
 
 @pytest.fixture(scope="module")

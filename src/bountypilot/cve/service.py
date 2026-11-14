@@ -89,7 +89,10 @@ CURATED_CVE_DATABASE: dict[str, CveRecord] = {
             "https://nvd.nist.gov/vuln/detail/CVE-2022-22965",
             "https://spring.io/blog/2022/03/31/spring-framework-rce-early-announcement",
         ],
-        affected_components=["org.springframework:spring-beans:5.3.0..5.3.17", "org.springframework:spring-beans:5.2.0..5.2.19"],
+        affected_components=[
+            "org.springframework:spring-beans:5.3.0..5.3.17",
+            "org.springframework:spring-beans:5.2.0..5.2.19",
+        ],
         remediation_guidance="Upgrade Spring Framework to 5.3.18+ or 5.2.20+. Disallow disallowedFields binding.",
     ),
     "CVE-2021-41773": CveRecord(
@@ -191,7 +194,9 @@ class CveIntelligenceService:
         record = self.get_cve_record(normalized_cve)
 
         # 1. Template-verified or behavioral evidence present
-        if template_verified or (corroborating_evidence and len(corroborating_evidence.strip()) > 15):
+        if template_verified or (
+            corroborating_evidence and len(corroborating_evidence.strip()) > 15
+        ):
             return CveAssessmentResult(
                 cve_id=normalized_cve,
                 confidence=Confidence.CONFIRMED,

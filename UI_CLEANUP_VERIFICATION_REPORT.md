@@ -182,7 +182,7 @@ During the preliminary phase of the Private Deployment Readiness Audit, three ad
 - **Reconciliation with PASS Claim:**
   Once queried with the correct column name `affected_urls_json`, the query returned:
   ```python
-  ('BP-FDAEBAB734607077', 'SEC_HDR_NO_CSP', 'Open', '["http://127.0.0.1:3000/", ...]')
+  ("BP-FDAEBAB734607077", "SEC_HDR_NO_CSP", "Open", '["http://127.0.0.1:3000/", ...]')
   ```
   The record was confirmed present and intact in the database. Finding `BP-FDAEBAB734607077` was then used in Check 10 of the deployment audit, successfully demonstrating the complete baseline (`PERSISTS`), post-fix (`RESOLVED`), and reset (`PERSISTS`) remediation cycle.
 

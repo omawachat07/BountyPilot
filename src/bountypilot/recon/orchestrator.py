@@ -77,7 +77,9 @@ class ReconOrchestrator:
         self.port_scanner = port_scanner or BoundedPortScanner()
         self.tech_fingerprinter = tech_fingerprinter or TechnologyFingerprinter()
 
-    def _log_audit_event(self, event_type: AuditEventType, description: str, details: dict[str, Any]) -> None:
+    def _log_audit_event(
+        self, event_type: AuditEventType, description: str, details: dict[str, Any]
+    ) -> None:
         """Record immutable audit event in repository."""
         event = AuditEvent(
             engagement_id=self.engagement.engagement_id,
@@ -127,7 +129,9 @@ class ReconOrchestrator:
         dnsx_adapter = DnsxAdapter()
         if dnsx_adapter.is_available:
             try:
-                dnsx_res = dnsx_adapter.run(target=target_host, engagement_id=eng_id, scope_guard=self.scope_guard)
+                dnsx_res = dnsx_adapter.run(
+                    target=target_host, engagement_id=eng_id, scope_guard=self.scope_guard
+                )
                 if "records" in dnsx_res.metadata and dnsx_res.metadata["records"]:
                     self.repo.save_dns_records(dnsx_res.metadata["records"])
             except Exception as exc:
@@ -136,7 +140,10 @@ class ReconOrchestrator:
         self._log_audit_event(
             AuditEventType.RECON_DNS_COMPLETED,
             f"DNS reconnaissance completed: {len(dns_result.records)} records, {len(dns_result.observations)} observations.",
-            {"records_count": len(dns_result.records), "observations_count": len(dns_result.observations)},
+            {
+                "records_count": len(dns_result.records),
+                "observations_count": len(dns_result.observations),
+            },
         )
 
         # 2. Passive Subdomain Discovery
@@ -156,7 +163,9 @@ class ReconOrchestrator:
             subfinder_adapter = SubfinderAdapter()
             if subfinder_adapter.is_available:
                 try:
-                    sf_res = subfinder_adapter.run(target=target_host, engagement_id=eng_id, scope_guard=self.scope_guard)
+                    sf_res = subfinder_adapter.run(
+                        target=target_host, engagement_id=eng_id, scope_guard=self.scope_guard
+                    )
                     if "assets" in sf_res.metadata and sf_res.metadata["assets"]:
                         self.repo.save_discovered_assets(sf_res.metadata["assets"])
                         discovered_assets.extend(sf_res.metadata["assets"])
@@ -199,7 +208,9 @@ class ReconOrchestrator:
         if not approved_ports:
             approved_ports = [target_port]
 
-        logger.info("Executing bounded port discovery for %s on ports %s", target_host, approved_ports)
+        logger.info(
+            "Executing bounded port discovery for %s on ports %s", target_host, approved_ports
+        )
         port_results = self.port_scanner.scan_ports(
             hostname=target_host,
             ports=approved_ports,
@@ -213,7 +224,9 @@ class ReconOrchestrator:
         naabu_adapter = NaabuAdapter()
         if naabu_adapter.is_available:
             try:
-                naabu_res = naabu_adapter.run(target=target_host, engagement_id=eng_id, ports=approved_ports)
+                naabu_res = naabu_adapter.run(
+                    target=target_host, engagement_id=eng_id, ports=approved_ports
+                )
                 if "ports" in naabu_res.metadata and naabu_res.metadata["ports"]:
                     self.repo.save_port_services(naabu_res.metadata["ports"])
                     port_results.extend(naabu_res.metadata["ports"])
@@ -229,7 +242,9 @@ class ReconOrchestrator:
         # 5. Technology Fingerprinting
         tech_fingerprints = []
         try:
-            logger.info("Executing technology fingerprinting against %s", self.target.normalized_url)
+            logger.info(
+                "Executing technology fingerprinting against %s", self.target.normalized_url
+            )
             # Safe probe via GuardedHttpClient
             resp = self.client.get(self.target.normalized_url)
 
@@ -265,7 +280,9 @@ class ReconOrchestrator:
             httpx_adapter = HttpxCliAdapter()
             if httpx_adapter.is_available:
                 try:
-                    httpx_res = httpx_adapter.run(target=self.target.normalized_url, engagement_id=eng_id)
+                    httpx_res = httpx_adapter.run(
+                        target=self.target.normalized_url, engagement_id=eng_id
+                    )
                     if "technologies" in httpx_res.metadata and httpx_res.metadata["technologies"]:
                         self.repo.save_technology_fingerprints(httpx_res.metadata["technologies"])
                         tech_fingerprints.extend(httpx_res.metadata["technologies"])

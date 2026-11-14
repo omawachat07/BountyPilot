@@ -56,7 +56,9 @@ class Database:
             if "program_id" not in eng_cols:
                 cur.execute("ALTER TABLE engagements ADD COLUMN program_id TEXT;")
             if "archived" not in eng_cols:
-                cur.execute("ALTER TABLE engagements ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;")
+                cur.execute(
+                    "ALTER TABLE engagements ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;"
+                )
 
             # Migration: Ensure findings columns
             cur.execute("PRAGMA table_info(findings);")
@@ -70,7 +72,9 @@ class Database:
             if "root_cause_title" not in finding_cols:
                 cur.execute("ALTER TABLE findings ADD COLUMN root_cause_title TEXT;")
             if "is_primary" not in finding_cols:
-                cur.execute("ALTER TABLE findings ADD COLUMN is_primary INTEGER NOT NULL DEFAULT 1;")
+                cur.execute(
+                    "ALTER TABLE findings ADD COLUMN is_primary INTEGER NOT NULL DEFAULT 1;"
+                )
             if "correlated_finding_ids_json" not in finding_cols:
                 cur.execute(
                     "ALTER TABLE findings ADD COLUMN correlated_finding_ids_json TEXT NOT NULL DEFAULT '[]';"
@@ -84,7 +88,9 @@ class Database:
             if "response_status" not in ev_cols:
                 cur.execute("ALTER TABLE evidence_items ADD COLUMN response_status INTEGER;")
             if "method" not in ev_cols:
-                cur.execute("ALTER TABLE evidence_items ADD COLUMN method TEXT NOT NULL DEFAULT 'GET';")
+                cur.execute(
+                    "ALTER TABLE evidence_items ADD COLUMN method TEXT NOT NULL DEFAULT 'GET';"
+                )
             if "headers_snippet" not in ev_cols:
                 cur.execute("ALTER TABLE evidence_items ADD COLUMN headers_snippet TEXT;")
 
@@ -123,14 +129,16 @@ class Database:
                 )
             if "permitted_methods_json" not in auth_cols:
                 cur.execute(
-                    "ALTER TABLE authorization_records ADD COLUMN permitted_methods_json TEXT NOT NULL DEFAULT '[\"passive_recon\", \"active_web\", \"api_probing\"]';"
+                    'ALTER TABLE authorization_records ADD COLUMN permitted_methods_json TEXT NOT NULL DEFAULT \'["passive_recon", "active_web", "api_probing"]\';'
                 )
             if "starts_at" not in auth_cols:
                 cur.execute("ALTER TABLE authorization_records ADD COLUMN starts_at TEXT;")
             if "expires_at" not in auth_cols:
                 cur.execute("ALTER TABLE authorization_records ADD COLUMN expires_at TEXT;")
             if "revoked" not in auth_cols:
-                cur.execute("ALTER TABLE authorization_records ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0;")
+                cur.execute(
+                    "ALTER TABLE authorization_records ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0;"
+                )
             if "revoked_at" not in auth_cols:
                 cur.execute("ALTER TABLE authorization_records ADD COLUMN revoked_at TEXT;")
             if "revocation_reason" not in auth_cols:
@@ -147,7 +155,9 @@ class Database:
             )
 
             # Migration v6: Upgrade findings and evidence with root causes, environment context, and 404 sanitization
-            cur.execute("SELECT finding_id, rule_id, title, affected_urls_json, root_cause_id FROM findings;")
+            cur.execute(
+                "SELECT finding_id, rule_id, title, affected_urls_json, root_cause_id FROM findings;"
+            )
             existing_findings = cur.fetchall()
             for ef in existing_findings:
                 fid = ef["finding_id"]
@@ -159,8 +169,12 @@ class Database:
 
                 # Remove 404 endpoints from affected URLs
                 cleaned_urls = [
-                    u for u in urls
-                    if not (u.endswith("/ftp/coupons_2013.md.bak") or u.endswith("/ftp/package.json.bak"))
+                    u
+                    for u in urls
+                    if not (
+                        u.endswith("/ftp/coupons_2013.md.bak")
+                        or u.endswith("/ftp/package.json.bak")
+                    )
                 ]
 
                 new_rc_id = rc_id
@@ -174,13 +188,17 @@ class Database:
                     new_rc_title = "Insecure Cleartext Transmission of Login Credentials"
                     if rid == "FORM_PASSWORD_OVER_HTTP":
                         new_is_primary = 1
-                        cur.execute("SELECT finding_id FROM findings WHERE rule_id = 'AUTH_CLEARTEXT_LOGIN_FORM';")
+                        cur.execute(
+                            "SELECT finding_id FROM findings WHERE rule_id = 'AUTH_CLEARTEXT_LOGIN_FORM';"
+                        )
                         match = cur.fetchone()
                         if match:
                             new_corr_ids = [match[0]]
                     else:
                         new_is_primary = 0
-                        cur.execute("SELECT finding_id FROM findings WHERE rule_id = 'FORM_PASSWORD_OVER_HTTP';")
+                        cur.execute(
+                            "SELECT finding_id FROM findings WHERE rule_id = 'FORM_PASSWORD_OVER_HTTP';"
+                        )
                         match = cur.fetchone()
                         if match:
                             new_corr_ids = [match[0]]
@@ -196,13 +214,17 @@ class Database:
                         )
                     if rid == "COOKIE_MISSING_HTTPONLY":
                         new_is_primary = 1
-                        cur.execute("SELECT finding_id FROM findings WHERE rule_id = 'COOKIE_INSECURE_SAMESITE';")
+                        cur.execute(
+                            "SELECT finding_id FROM findings WHERE rule_id = 'COOKIE_INSECURE_SAMESITE';"
+                        )
                         match = cur.fetchone()
                         if match:
                             new_corr_ids = [match[0]]
                     else:
                         new_is_primary = 0
-                        cur.execute("SELECT finding_id FROM findings WHERE rule_id = 'COOKIE_MISSING_HTTPONLY';")
+                        cur.execute(
+                            "SELECT finding_id FROM findings WHERE rule_id = 'COOKIE_MISSING_HTTPONLY';"
+                        )
                         match = cur.fetchone()
                         if match:
                             new_corr_ids = [match[0]]
@@ -256,7 +278,7 @@ class Database:
                 elif rid in ("INFO_VERSION_DISCLOSURE", "INFO_BANNER_DISCLOSURE"):
                     new_rc_id = "RC-INFO-DISCLOSURE"
                     new_rc_title = "Server Technology & Version Information Disclosure"
-                    new_is_primary = (rid == "INFO_VERSION_DISCLOSURE")
+                    new_is_primary = rid == "INFO_VERSION_DISCLOSURE"
 
                 elif rid == "DIR_LISTING_ENABLED":
                     new_rc_id = "RC-DIR-LISTING"

@@ -15,7 +15,11 @@ def _make_test_finding(
     title: str = "Missing Content-Security-Policy",
     has_evidence: bool = True,
 ) -> Finding:
-    evidence = [EvidenceItem(url="http://127.0.0.1:3000/", snippet="HTTP/1.1 200 OK")] if has_evidence else []
+    evidence = (
+        [EvidenceItem(url="http://127.0.0.1:3000/", snippet="HTTP/1.1 200 OK")]
+        if has_evidence
+        else []
+    )
     return Finding(
         finding_id="BP-AI-TEST-001",
         engagement_id="eng_test_123",

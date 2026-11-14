@@ -127,6 +127,7 @@ class NucleiAdapter(ToolAdapter):
         cmd.append("-no-stdin")
 
         from pathlib import Path
+
         templates_dir = Path("C:/BountyPilot/tools/nuclei-templates")
         if templates_dir.is_dir():
             cmd.extend(["-t", str(templates_dir)])
@@ -157,7 +158,10 @@ class NucleiAdapter(ToolAdapter):
                         tool_version=status_info.version,
                     )
                     if finding:
-                        dedup_key = (finding.rule_id, finding.affected_urls[0] if finding.affected_urls else "")
+                        dedup_key = (
+                            finding.rule_id,
+                            finding.affected_urls[0] if finding.affected_urls else "",
+                        )
                         if dedup_key not in seen_keys:
                             seen_keys.add(dedup_key)
                             parsed_findings.append(finding)

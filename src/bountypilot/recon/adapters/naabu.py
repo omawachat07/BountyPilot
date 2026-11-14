@@ -112,7 +112,10 @@ class NaabuAdapter(ToolAdapter):
         result.metadata["ports"] = open_port_results
         result.metadata["open_ports_count"] = len(open_port_results)
 
-        if result.status in (ExecutionStatus.FAILED, ExecutionStatus.TIMED_OUT) and open_port_results:
+        if (
+            result.status in (ExecutionStatus.FAILED, ExecutionStatus.TIMED_OUT)
+            and open_port_results
+        ):
             result.status = ExecutionStatus.PARTIALLY_COMPLETED
 
         return result

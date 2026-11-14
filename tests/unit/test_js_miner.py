@@ -32,7 +32,9 @@ def test_js_miner_extracts_api_routes() -> None:
 
 
 def test_js_miner_respects_scope_guard() -> None:
-    mock_dns = MockDNSResolver({"target.com": ["93.184.216.34"], "evil.external.com": ["198.51.100.1"]})
+    mock_dns = MockDNSResolver(
+        {"target.com": ["93.184.216.34"], "evil.external.com": ["198.51.100.1"]}
+    )
     scope_guard = ScopeGuard(
         target_url="https://target.com",
         allow_subdomains=False,

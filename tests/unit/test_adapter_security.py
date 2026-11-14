@@ -48,11 +48,13 @@ def _create_engagement(
         status=AssessmentStatus.COMPLETED if is_authorized else AssessmentStatus.PENDING,
     )
 
-    mock_dns = MockDNSResolver({
-        "target.local": ["93.184.216.34"],
-        "private.local": ["192.168.1.50"],
-        "metadata.local": ["169.254.169.254"],
-    })
+    mock_dns = MockDNSResolver(
+        {
+            "target.local": ["93.184.216.34"],
+            "private.local": ["192.168.1.50"],
+            "metadata.local": ["169.254.169.254"],
+        }
+    )
 
     guard = ScopeGuard(
         target_url=target.normalized_url,
@@ -99,7 +101,9 @@ def test_cloud_metadata_hostname_rejected() -> None:
 
 
 def test_private_network_ip_blocked_without_permission() -> None:
-    eng, guard = _create_engagement(is_authorized=True, allow_private=False, hostname="private.local")
+    eng, guard = _create_engagement(
+        is_authorized=True, allow_private=False, hostname="private.local"
+    )
     with pytest.raises(SSRFProtectionError) as exc_info:
         AdapterSecurityEnforcer.validate_adapter_execution(
             engagement=eng,
@@ -110,7 +114,9 @@ def test_private_network_ip_blocked_without_permission() -> None:
 
 
 def test_private_network_ip_allowed_with_explicit_permission() -> None:
-    eng, guard = _create_engagement(is_authorized=True, allow_private=True, hostname="private.local")
+    eng, guard = _create_engagement(
+        is_authorized=True, allow_private=True, hostname="private.local"
+    )
     decision = AdapterSecurityEnforcer.validate_adapter_execution(
         engagement=eng,
         target_input="https://private.local/",

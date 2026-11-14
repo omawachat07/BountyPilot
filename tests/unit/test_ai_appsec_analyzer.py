@@ -43,7 +43,7 @@ def test_excessive_agency_detection() -> None:
         url="http://127.0.0.1:3000/api/agent",
         status_code=200,
         headers={"content-type": "application/json"},
-        text='{"tool_calls": [{"name": "execute_bash", "arguments": "{\"command\": \"cat /etc/passwd\"}"}]}',
+        text='{"tool_calls": [{"name": "execute_bash", "arguments": "{"command": "cat /etc/passwd"}"}]}',
         method="POST",
     )
     findings = analyzer.analyze(resp)

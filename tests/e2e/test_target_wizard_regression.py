@@ -82,7 +82,9 @@ def test_wizard_step_navigation_and_field_preservation(live_server: str):
 
         # Type short engagement name and description
         eng_name = "Acme Corp Bug Bounty Scope"
-        eng_desc = "Authorized bug bounty target scope assessment for Acme Corp web applications and APIs."
+        eng_desc = (
+            "Authorized bug bounty target scope assessment for Acme Corp web applications and APIs."
+        )
         name_input.fill(eng_name)
         desc_input.fill(eng_desc)
 
@@ -161,7 +163,9 @@ def test_wizard_step_navigation_and_field_preservation(live_server: str):
         assert review_panel.get_by_text("GET, HEAD, OPTIONS").is_visible()
 
         # 6. Lab Mode
-        assert review_panel.get_by_text("Authorized (Local Loopback / Private Lab Mode)").is_visible()
+        assert review_panel.get_by_text(
+            "Authorized (Local Loopback / Private Lab Mode)"
+        ).is_visible()
 
         # 7. Operator Authorization
         assert review_panel.get_by_text(f"{analyst_name}").is_visible()

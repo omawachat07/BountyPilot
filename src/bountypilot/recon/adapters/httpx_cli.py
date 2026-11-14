@@ -109,7 +109,9 @@ class HttpxCliAdapter(ToolAdapter):
         result.metadata["technologies"] = technologies
         result.metadata["technologies_count"] = len(technologies)
 
-        if result.status in (ExecutionStatus.FAILED, ExecutionStatus.TIMED_OUT) and (discovered_endpoints or technologies):
+        if result.status in (ExecutionStatus.FAILED, ExecutionStatus.TIMED_OUT) and (
+            discovered_endpoints or technologies
+        ):
             result.status = ExecutionStatus.PARTIALLY_COMPLETED
 
         return result

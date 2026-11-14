@@ -110,18 +110,24 @@ def generate_markdown_report(data: ReportData) -> str:
         lines.append("")
     else:
         for idx, f in enumerate(data.findings, 1):
-            role_badge = "Primary Vulnerability" if f.is_primary else "Correlated Supporting Observation"
+            role_badge = (
+                "Primary Vulnerability" if f.is_primary else "Correlated Supporting Observation"
+            )
             lines.append(f"### 4.{idx} [{f.severity.value}] {f.title} ({role_badge})")
             lines.append("")
             lines.append(f"- **Finding ID:** `{f.finding_id}`")
             lines.append(f"- **Rule ID:** `{f.rule_id}`")
             lines.append(f"- **Role:** *{role_badge}*")
             if f.root_cause_title:
-                lines.append(f"- **Root Cause Group:** `{f.root_cause_title}` (`{f.root_cause_id}`)")
+                lines.append(
+                    f"- **Root Cause Group:** `{f.root_cause_title}` (`{f.root_cause_id}`)"
+                )
             if f.environmental_context:
                 lines.append(f"- **Environmental Context:** `{f.environmental_context}`")
             if f.correlated_finding_ids:
-                lines.append(f"- **Correlated Finding IDs:** `{', '.join(f.correlated_finding_ids)}`")
+                lines.append(
+                    f"- **Correlated Finding IDs:** `{', '.join(f.correlated_finding_ids)}`"
+                )
             lines.append(f"- **Category:** {f.category}")
             lines.append(f"- **Severity:** **{f.severity.value}**")
             lines.append(f"- **Confidence:** {f.confidence.value}")

@@ -163,7 +163,9 @@ class CookieSecurityAnalyzer(BaseAnalyzer):
                 if cookie_purpose == "preference":
                     sev = Severity.INFORMATIONAL
                     conf = Confidence.INFORMATIONAL
-                    title = f"Cookie '{cookie_name}' Missing 'HttpOnly' Attribute (Preference Cookie)"
+                    title = (
+                        f"Cookie '{cookie_name}' Missing 'HttpOnly' Attribute (Preference Cookie)"
+                    )
                     desc = (
                         f"The cookie '{cookie_name}' does not include the 'HttpOnly' flag. "
                         f"This cookie appears to be a client preference/UI cookie ('{cookie_name}'), which web applications "
@@ -242,7 +244,9 @@ class CookieSecurityAnalyzer(BaseAnalyzer):
                 elif cookie_purpose == "session_auth":
                     sev = Severity.LOW
                     conf = Confidence.CONFIRMED
-                    title = f"Session Cookie '{cookie_name}' Missing or Permissive 'SameSite' Attribute"
+                    title = (
+                        f"Session Cookie '{cookie_name}' Missing or Permissive 'SameSite' Attribute"
+                    )
                     desc = (
                         f"The session cookie '{cookie_name}' either omits the 'SameSite' attribute or sets it "
                         f"to '{samesite_val or 'None'}'. A strict or lax SameSite attribute prevents "
@@ -259,8 +263,12 @@ class CookieSecurityAnalyzer(BaseAnalyzer):
                         f"The cookie '{cookie_name}' either omits the 'SameSite' attribute or sets it "
                         f"to '{samesite_val or 'None'}'. The cookie purpose is unverified."
                     )
-                    impact = "If used for stateful operations, could increase susceptibility to CSRF."
-                    remediation = f"Set '; SameSite=Lax' or '; SameSite=Strict' for cookie '{cookie_name}'."
+                    impact = (
+                        "If used for stateful operations, could increase susceptibility to CSRF."
+                    )
+                    remediation = (
+                        f"Set '; SameSite=Lax' or '; SameSite=Strict' for cookie '{cookie_name}'."
+                    )
                     score = 2.5
 
                 findings.append(

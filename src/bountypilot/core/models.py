@@ -21,6 +21,7 @@ def generate_uuid() -> str:
 def classify_target_environment(target: str, current_env: str | None = None) -> str:
     """Classify target environment, ensuring loopback targets are never misclassified as production."""
     import urllib.parse
+
     cleaned_target = target.strip().lower()
     if "://" in cleaned_target:
         try:

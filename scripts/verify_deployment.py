@@ -3,14 +3,13 @@ BountyPilot v2.0.0 - Private Deployment Readiness Audit Verification Script
 Executes automated, empirical testing of all 10 deployment readiness audit criteria.
 """
 
-import html
 import json
 import os
 import re
 import socket
 import sqlite3
 import subprocess
-import time
+
 import httpx
 
 PRIMARY_DB = "bountypilot.db"
@@ -30,7 +29,11 @@ def check_1_services_and_health() -> bool:
     try:
         r_health = httpx.get(f"{BACKEND_BASE}/api/diagnostics/health", timeout=5.0)
         data = r_health.json()
-        ok = r_health.status_code == 200 and data.get("status") == "HEALTHY" and data.get("database_ok") is True
+        ok = (
+            r_health.status_code == 200
+            and data.get("status") == "HEALTHY"
+            and data.get("database_ok") is True
+        )
         passed = passed and ok
         print(f"[{'PASS' if ok else 'FAIL'}] Backend Health Endpoint: HTTP {r_health.status_code}")
         print(f"       Payload: {data}")
@@ -45,9 +48,13 @@ def check_1_services_and_health() -> bool:
         installed_count = sum(1 for t in tools if t.get("is_installed"))
         ok = r_tools.status_code == 200 and installed_count >= 7
         passed = passed and ok
-        print(f"[{'PASS' if ok else 'FAIL'}] Backend Tools API: HTTP {r_tools.status_code} ({installed_count} tools active)")
+        print(
+            f"[{'PASS' if ok else 'FAIL'}] Backend Tools API: HTTP {r_tools.status_code} ({installed_count} tools active)"
+        )
         for t in tools:
-            print(f"       * {t['name']}: installed={t['is_installed']}, version={t.get('installed_version')}")
+            print(
+                f"       * {t['name']}: installed={t['is_installed']}, version={t.get('installed_version')}"
+            )
     except Exception as exc:
         print(f"[FAIL] Backend Tools Check Error: {exc}")
         passed = False
@@ -67,7 +74,9 @@ def check_1_services_and_health() -> bool:
     # 4. Frontend Web UI
     try:
         r_ui = httpx.get(FRONTEND_BASE, timeout=5.0)
-        ok = r_ui.status_code == 200 and ("BountyPilot" in r_ui.text or "<div id=\"root\">" in r_ui.text)
+        ok = r_ui.status_code == 200 and (
+            "BountyPilot" in r_ui.text or '<div id="root">' in r_ui.text
+        )
         passed = passed and ok
         print(f"[{'PASS' if ok else 'FAIL'}] Frontend UI Root: HTTP {r_ui.status_code}")
         print(f"       HTML Preview: {r_ui.text[:120].strip()}")
@@ -88,9 +97,9 @@ def check_2_binding_addresses() -> bool:
     # Use PowerShell Get-NetTCPConnection to inspect live listener bindings
     cmd = (
         'powershell -Command "'
-        'Get-NetTCPConnection -State Listen | '
-        'Where-Object { $_.LocalPort -in 8000, 5173, 3000 } | '
-        'Select-Object LocalAddress, LocalPort, OwningProcess | '
+        "Get-NetTCPConnection -State Listen | "
+        "Where-Object { $_.LocalPort -in 8000, 5173, 3000 } | "
+        "Select-Object LocalAddress, LocalPort, OwningProcess | "
         'ConvertTo-Json"'
     )
     res = subprocess.run(cmd, shell=True, capture_output=True, text=True)
@@ -132,8 +141,10 @@ def check_2_binding_addresses() -> bool:
         conn_res = sock.connect_ex((host_lan_ip, 8000))
         sock.close()
         # conn_res != 0 means connection was refused / timed out (desired)
-        lan_protected = (conn_res != 0)
-        print(f"[{'PASS' if lan_protected else 'FAIL'}] LAN IP Socket Probe ({host_lan_ip}:8000): {'Refused/Closed (Safe)' if lan_protected else 'Accepted (Insecure)'}")
+        lan_protected = conn_res != 0
+        print(
+            f"[{'PASS' if lan_protected else 'FAIL'}] LAN IP Socket Probe ({host_lan_ip}:8000): {'Refused/Closed (Safe)' if lan_protected else 'Accepted (Insecure)'}"
+        )
         passed = passed and lan_protected
     except Exception as exc:
         print(f"LAN IP probe warning: {exc}")
@@ -146,9 +157,8 @@ def check_3_and_4_scopeguard_and_escape_prevention() -> bool:
     print("=" * 70)
     print("CHECK 3 & 4: VERIFY SCOPEGUARD ENFORCEMENT & OUT-OF-SCOPE ESCAPE PREVENTION")
     print("=" * 70)
-    from bountypilot.scope.guard import ScopeGuard
-    from bountypilot.core.exceptions import OutOfScopeError
     from bountypilot.network.client import GuardedHttpClient
+    from bountypilot.scope.guard import ScopeGuard
 
     guard = ScopeGuard(
         target_url="http://127.0.0.1:3000/",
@@ -160,8 +170,16 @@ def check_3_and_4_scopeguard_and_escape_prevention() -> bool:
     test_cases = [
         ("http://127.0.0.1:3000/rest/products/search", True, "In-scope authorized target route"),
         ("http://127.0.0.1:8080/", False, "Unauthorized port 8080 on authorized host"),
-        ("http://127.0.0.1:8000/api/tools", False, "Unauthorized port 8000 (Backend self-scan prevention)"),
-        ("http://169.254.169.254/latest/meta-data/", False, "Cloud metadata IP 169.254.169.254 (Unconditional block)"),
+        (
+            "http://127.0.0.1:8000/api/tools",
+            False,
+            "Unauthorized port 8000 (Backend self-scan prevention)",
+        ),
+        (
+            "http://169.254.169.254/latest/meta-data/",
+            False,
+            "Cloud metadata IP 169.254.169.254 (Unconditional block)",
+        ),
         ("http://google.com/", False, "Public external domain outside target"),
         ("http://sub.127.0.0.1:3000/", False, "Subdomain when allow_subdomains=False"),
         ("http://10.0.0.1:3000/", False, "Different internal RFC1918 host"),
@@ -170,7 +188,7 @@ def check_3_and_4_scopeguard_and_escape_prevention() -> bool:
     all_passed = True
     for candidate, expected, desc in test_cases:
         decision = guard.validate_url(candidate)
-        passed = (decision.is_allowed == expected)
+        passed = decision.is_allowed == expected
         all_passed = all_passed and passed
         status_str = "PASS" if passed else "FAIL"
         print(f"[{status_str}] {desc}:")
@@ -179,6 +197,7 @@ def check_3_and_4_scopeguard_and_escape_prevention() -> bool:
 
     # Verify GuardedHttpClient blocks out-of-scope requests at network layer
     from bountypilot.core.exceptions import ScopeError
+
     try:
         with GuardedHttpClient(scope_guard=guard) as client:
             try:
@@ -186,7 +205,9 @@ def check_3_and_4_scopeguard_and_escape_prevention() -> bool:
                 print("[FAIL] GuardedHttpClient allowed out-of-scope port 8000 request!")
                 all_passed = False
             except ScopeError as exc:
-                print(f"[PASS] GuardedHttpClient intercepted out-of-scope port 8000 request ({type(exc).__name__}): {exc}")
+                print(
+                    f"[PASS] GuardedHttpClient intercepted out-of-scope port 8000 request ({type(exc).__name__}): {exc}"
+                )
     except Exception as exc:
         print(f"[FAIL] GuardedHttpClient unexpected execution error: {exc}")
         all_passed = False
@@ -199,7 +220,11 @@ def check_5_secrets_and_evidence_protection() -> bool:
     print("=" * 70)
     print("CHECK 5: VERIFY SECRETS, DATABASE FILES & EVIDENCE EXPOSURE")
     print("=" * 70)
-    from bountypilot.evidence.redactor import sanitize_text_snippet, redact_headers, redact_cookie_string
+    from bountypilot.evidence.redactor import (
+        redact_headers,
+        sanitize_text_snippet,
+    )
+
     passed = True
 
     # 1. Test Evidence Redactor on Bearer Tokens, Passwords, API Keys
@@ -227,14 +252,20 @@ def check_5_secrets_and_evidence_protection() -> bool:
         "X-API-Key": "my_super_secret_key",
     }
     redacted_hdrs = redact_headers(hdrs)
-    if "my_secret_token" in str(redacted_hdrs) or "xyz987" in str(redacted_hdrs) or "my_super_secret_key" in str(redacted_hdrs):
+    if (
+        "my_secret_token" in str(redacted_hdrs)
+        or "xyz987" in str(redacted_hdrs)
+        or "my_super_secret_key" in str(redacted_hdrs)
+    ):
         leaks.append("Header dictionary credentials leaked")
 
     if leaks:
         print(f"[FAIL] Evidence Redactor Sanitization Leaks: {leaks}")
         passed = False
     else:
-        print("[PASS] Evidence Redactor Sanitization: All Bearer tokens, cookies, and secret passwords safely redacted.")
+        print(
+            "[PASS] Evidence Redactor Sanitization: All Bearer tokens, cookies, and secret passwords safely redacted."
+        )
 
     # 2. Test Direct HTTP Probing for Sensitive Local Files
     probed_paths = [
@@ -255,13 +286,17 @@ def check_5_secrets_and_evidence_protection() -> bool:
         if r_front.status_code == 200 and ("SQLite" in r_front.text or "DATABASE" in r_front.text):
             exposed.append(f"Frontend exposed {p}")
 
-        print(f"  Probing /{p}: Backend HTTP {r_back.status_code}, Frontend HTTP {r_front.status_code}")
+        print(
+            f"  Probing /{p}: Backend HTTP {r_back.status_code}, Frontend HTTP {r_front.status_code}"
+        )
 
     if exposed:
         print(f"[FAIL] Sensitive files directly exposed: {exposed}")
         passed = False
     else:
-        print("[PASS] File Exposure Check: Zero database files, env files, or tool manifests exposed.")
+        print(
+            "[PASS] File Exposure Check: Zero database files, env files, or tool manifests exposed."
+        )
 
     print(f"\n>>> Check 5 Result: {'PASS' if passed else 'FAIL'}\n")
     return passed
@@ -280,7 +315,7 @@ def check_6_database_persistence_backup_recovery() -> bool:
     cursor = conn.cursor()
     cursor.execute("PRAGMA integrity_check;")
     integrity = cursor.fetchone()[0]
-    ok_integrity = (integrity == "ok")
+    ok_integrity = integrity == "ok"
     passed = passed and ok_integrity
     print(f"[{'PASS' if ok_integrity else 'FAIL'}] Primary Database Integrity Check: {integrity}")
 
@@ -292,7 +327,7 @@ def check_6_database_persistence_backup_recovery() -> bool:
     endpoints_count = cursor.fetchone()[0]
     conn.close()
 
-    print(f"Database Inventory:")
+    print("Database Inventory:")
     print(f"  * Engagements: {eng_count}")
     print(f"  * Findings: {findings_count}")
     print(f"  * Endpoints: {endpoints_count}")
@@ -318,7 +353,7 @@ def check_6_database_persistence_backup_recovery() -> bool:
     if os.path.exists(test_backup_path):
         os.remove(test_backup_path)
 
-    backup_valid = (b_integrity == "ok" and b_findings == findings_count)
+    backup_valid = b_integrity == "ok" and b_findings == findings_count
     passed = passed and backup_valid
     print(f"[{'PASS' if backup_valid else 'FAIL'}] Backup & Recovery Simulation:")
     print(f"       Online backup integrity: {b_integrity}")
@@ -334,7 +369,7 @@ def check_7_dependencies_and_tool_versions() -> bool:
     print("=" * 70)
     passed = True
 
-    with open("tools/manifest.json", "r", encoding="utf-8") as f:
+    with open("tools/manifest.json", encoding="utf-8") as f:
         manifest = json.load(f)
 
     tools = manifest.get("tools", {})
@@ -390,7 +425,9 @@ def check_8_report_exports_and_data_protection() -> bool:
             reports[fmt] = r
             cc_header = r.headers.get("Cache-Control", "")
             has_no_cache = "no-store" in cc_header and "no-cache" in cc_header
-            print(f"[{'PASS' if has_no_cache else 'FAIL'}] Report '{fmt}': HTTP {r.status_code}, Length: {len(r.content)} bytes")
+            print(
+                f"[{'PASS' if has_no_cache else 'FAIL'}] Report '{fmt}': HTTP {r.status_code}, Length: {len(r.content)} bytes"
+            )
             print(f"       Cache-Control: {cc_header}")
             if not has_no_cache:
                 passed = False
@@ -403,8 +440,16 @@ def check_8_report_exports_and_data_protection() -> bool:
     leak_patterns = [
         (re.compile(r"Bearer\s+eyJ[A-Za-z0-9_\-\.]{15,}", re.IGNORECASE), "Raw JWT Bearer Token"),
         (re.compile(r"bp_sec_[a-f0-9]{32}", re.IGNORECASE), "Session Secret Token"),
-        (re.compile(r"[\"']password[\"']\s*:\s*[\"'][^\"'\s]{6,}[\"']", re.IGNORECASE), "Plaintext JSON Password"),
-        (re.compile(r"(?:session|auth_token|connect\.sid)\s*=\s*[a-zA-Z0-9_\-]{20,}", re.IGNORECASE), "Raw Session Cookie"),
+        (
+            re.compile(r"[\"']password[\"']\s*:\s*[\"'][^\"'\s]{6,}[\"']", re.IGNORECASE),
+            "Plaintext JSON Password",
+        ),
+        (
+            re.compile(
+                r"(?:session|auth_token|connect\.sid)\s*=\s*[a-zA-Z0-9_\-]{20,}", re.IGNORECASE
+            ),
+            "Raw Session Cookie",
+        ),
     ]
 
     for fmt in ["html", "json", "markdown"]:
@@ -421,13 +466,17 @@ def check_8_report_exports_and_data_protection() -> bool:
             print(f"[FAIL] Credential leaks detected in {fmt} export: {fmt_leaks}")
             passed = False
         else:
-            print(f"[PASS] Report '{fmt}': Zero plaintext passwords, Bearer tokens, or session cookies detected.")
+            print(
+                f"[PASS] Report '{fmt}': Zero plaintext passwords, Bearer tokens, or session cookies detected."
+            )
 
     # 2. PDF Format Validation
     if "pdf" in reports:
         pdf_bytes = reports["pdf"].content
         is_valid_pdf = pdf_bytes.startswith(b"%PDF-") and b"%%EOF" in pdf_bytes[-1024:]
-        print(f"[{'PASS' if is_valid_pdf else 'FAIL'}] PDF Structure Verification: Header '%PDF-' present, EOF trailer present.")
+        print(
+            f"[{'PASS' if is_valid_pdf else 'FAIL'}] PDF Structure Verification: Header '%PDF-' present, EOF trailer present."
+        )
         passed = passed and is_valid_pdf
 
     # 3. HTML Escaping Validation
@@ -435,7 +484,9 @@ def check_8_report_exports_and_data_protection() -> bool:
         html_text = reports["html"].text
         # Assert unescaped raw script injection is not present
         has_xss_vuln = "<script>alert" in html_text
-        print(f"[{'PASS' if not has_xss_vuln else 'FAIL'}] HTML Report Escaping Check: No unescaped active script tags.")
+        print(
+            f"[{'PASS' if not has_xss_vuln else 'FAIL'}] HTML Report Escaping Check: No unescaped active script tags."
+        )
         passed = passed and (not has_xss_vuln)
 
     print(f"\n>>> Check 8 Result: {'PASS' if passed else 'FAIL'}\n")
@@ -461,7 +512,9 @@ def check_9_no_default_demo_targets_or_fabricated_findings() -> bool:
         is_demo = any(k in name.lower() for k in demo_keywords)
         if is_demo:
             has_demo_targets = True
-        print(f"  * Engagement: {name} (ID: {eid[:8]}..., Owner: {owner}) -> {'DEMO DETECTED' if is_demo else 'Legitimate Assessment Record'}")
+        print(
+            f"  * Engagement: {name} (ID: {eid[:8]}..., Owner: {owner}) -> {'DEMO DETECTED' if is_demo else 'Legitimate Assessment Record'}"
+        )
 
     if has_demo_targets:
         print("[FAIL] Pre-seeded demo targets detected in engagement repository.")
@@ -480,19 +533,25 @@ def check_9_no_default_demo_targets_or_fabricated_findings() -> bool:
             fake_findings = True
             print(f"  * Suspicious Finding: {fid} | {rule_id} | {title}")
         else:
-            print(f"  * Finding {fid}: Rule={rule_id}, Primary={bool(is_primary)}, RootCause={rc_id}")
+            print(
+                f"  * Finding {fid}: Rule={rule_id}, Primary={bool(is_primary)}, RootCause={rc_id}"
+            )
 
     # Check evidence items
     cursor.execute("SELECT count(*) FROM evidence_items;")
     ev_count = cursor.fetchone()[0]
     conn.close()
 
-    print(f"\nEvidence Telemetry Audit: {ev_count} concrete HTTP evidence items linked to findings.")
+    print(
+        f"\nEvidence Telemetry Audit: {ev_count} concrete HTTP evidence items linked to findings."
+    )
     if fake_findings or ev_count == 0:
         print("[FAIL] Fabricated or simulated findings without concrete evidence detected.")
         passed = False
     else:
-        print("[PASS] All findings correlate to genuine security rules and verifiable HTTP response evidence.")
+        print(
+            "[PASS] All findings correlate to genuine security rules and verifiable HTTP response evidence."
+        )
 
     print(f"\n>>> Check 9 Result: {'PASS' if passed else 'FAIL'}\n")
     return passed
@@ -515,9 +574,15 @@ def check_10_local_lab_assessment_and_fix_retest_workflow() -> bool:
             timeout=10.0,
         )
         data1 = r1.json()
-        step1_ok = r1.status_code == 200 and data1.get("outcome") == "PERSISTS" and data1.get("new_status") == "Open"
+        step1_ok = (
+            r1.status_code == 200
+            and data1.get("outcome") == "PERSISTS"
+            and data1.get("new_status") == "Open"
+        )
         passed = passed and step1_ok
-        print(f"[{'PASS' if step1_ok else 'FAIL'}] Baseline Retest: Outcome='{data1.get('outcome')}', Status='{data1.get('new_status')}'")
+        print(
+            f"[{'PASS' if step1_ok else 'FAIL'}] Baseline Retest: Outcome='{data1.get('outcome')}', Status='{data1.get('new_status')}'"
+        )
         print(f"       Evidence: {data1.get('new_evidence')}")
     except Exception as exc:
         print(f"[FAIL] Step 1 Retest Error: {exc}")
@@ -529,7 +594,9 @@ def check_10_local_lab_assessment_and_fix_retest_workflow() -> bool:
         r_fix = httpx.get(f"{LAB_BASE}/lab/apply-fix", timeout=5.0)
         fix_ok = r_fix.status_code == 200 and r_fix.json().get("status") == "fixes_applied"
         passed = passed and fix_ok
-        print(f"[{'PASS' if fix_ok else 'FAIL'}] Lab Fix Application: HTTP {r_fix.status_code}, Payload: {r_fix.json()}")
+        print(
+            f"[{'PASS' if fix_ok else 'FAIL'}] Lab Fix Application: HTTP {r_fix.status_code}, Payload: {r_fix.json()}"
+        )
     except Exception as exc:
         print(f"[FAIL] Step 2 Fix Application Error: {exc}")
         passed = False
@@ -543,9 +610,15 @@ def check_10_local_lab_assessment_and_fix_retest_workflow() -> bool:
             timeout=10.0,
         )
         data2 = r2.json()
-        step3_ok = r2.status_code == 200 and data2.get("outcome") == "RESOLVED" and data2.get("new_status") == "Resolved"
+        step3_ok = (
+            r2.status_code == 200
+            and data2.get("outcome") == "RESOLVED"
+            and data2.get("new_status") == "Resolved"
+        )
         passed = passed and step3_ok
-        print(f"[{'PASS' if step3_ok else 'FAIL'}] Post-Fix Retest: Outcome='{data2.get('outcome')}', Status='{data2.get('new_status')}'")
+        print(
+            f"[{'PASS' if step3_ok else 'FAIL'}] Post-Fix Retest: Outcome='{data2.get('outcome')}', Status='{data2.get('new_status')}'"
+        )
         print(f"       Evidence: {data2.get('new_evidence')}")
     except Exception as exc:
         print(f"[FAIL] Step 3 Retest Error: {exc}")
@@ -556,7 +629,9 @@ def check_10_local_lab_assessment_and_fix_retest_workflow() -> bool:
     try:
         r_reset = httpx.get(f"{LAB_BASE}/lab/reset-fix", timeout=5.0)
         reset_ok = r_reset.status_code == 200 and r_reset.json().get("status") == "fixes_reset"
-        print(f"[{'PASS' if reset_ok else 'FAIL'}] Lab Fix Reset: HTTP {r_reset.status_code}, Payload: {r_reset.json()}")
+        print(
+            f"[{'PASS' if reset_ok else 'FAIL'}] Lab Fix Reset: HTTP {r_reset.status_code}, Payload: {r_reset.json()}"
+        )
     except Exception as exc:
         print(f"[FAIL] Step 4 Reset Error: {exc}")
 
@@ -569,9 +644,15 @@ def check_10_local_lab_assessment_and_fix_retest_workflow() -> bool:
             timeout=10.0,
         )
         data3 = r3.json()
-        step5_ok = r3.status_code == 200 and data3.get("outcome") == "PERSISTS" and data3.get("new_status") == "Open"
+        step5_ok = (
+            r3.status_code == 200
+            and data3.get("outcome") == "PERSISTS"
+            and data3.get("new_status") == "Open"
+        )
         passed = passed and step5_ok
-        print(f"[{'PASS' if step5_ok else 'FAIL'}] Restored Baseline Retest: Outcome='{data3.get('outcome')}', Status='{data3.get('new_status')}'")
+        print(
+            f"[{'PASS' if step5_ok else 'FAIL'}] Restored Baseline Retest: Outcome='{data3.get('outcome')}', Status='{data3.get('new_status')}'"
+        )
         print(f"       Evidence: {data3.get('new_evidence')}")
     except Exception as exc:
         print(f"[FAIL] Step 5 Restoration Error: {exc}")
@@ -590,13 +671,27 @@ def main():
     results = {}
     results["Check 1: Three Services & Health Endpoints"] = check_1_services_and_health()
     results["Check 2: Binding Addresses (No Public Exposure)"] = check_2_binding_addresses()
-    results["Check 3 & 4: ScopeGuard Enforcement & Gating"] = check_3_and_4_scopeguard_and_escape_prevention()
-    results["Check 5: Secrets, DB & Evidence Protection"] = check_5_secrets_and_evidence_protection()
-    results["Check 6: Database Persistence, Backup & Recovery"] = check_6_database_persistence_backup_recovery()
-    results["Check 7: Pinned Dependencies & Toolchain Versions"] = check_7_dependencies_and_tool_versions()
-    results["Check 8: Report Exports & Credential Protection"] = check_8_report_exports_and_data_protection()
-    results["Check 9: Zero Default Demo Targets / Fabricated Findings"] = check_9_no_default_demo_targets_or_fabricated_findings()
-    results["Check 10: Local Lab Assessment & Fix-and-Retest Workflow"] = check_10_local_lab_assessment_and_fix_retest_workflow()
+    results["Check 3 & 4: ScopeGuard Enforcement & Gating"] = (
+        check_3_and_4_scopeguard_and_escape_prevention()
+    )
+    results["Check 5: Secrets, DB & Evidence Protection"] = (
+        check_5_secrets_and_evidence_protection()
+    )
+    results["Check 6: Database Persistence, Backup & Recovery"] = (
+        check_6_database_persistence_backup_recovery()
+    )
+    results["Check 7: Pinned Dependencies & Toolchain Versions"] = (
+        check_7_dependencies_and_tool_versions()
+    )
+    results["Check 8: Report Exports & Credential Protection"] = (
+        check_8_report_exports_and_data_protection()
+    )
+    results["Check 9: Zero Default Demo Targets / Fabricated Findings"] = (
+        check_9_no_default_demo_targets_or_fabricated_findings()
+    )
+    results["Check 10: Local Lab Assessment & Fix-and-Retest Workflow"] = (
+        check_10_local_lab_assessment_and_fix_retest_workflow()
+    )
 
     print("\n" + "#" * 70)
     print("AUDIT SUMMARY MATRIX")

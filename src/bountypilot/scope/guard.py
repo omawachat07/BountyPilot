@@ -56,12 +56,8 @@ class ScopeGuard:
         self.additional_hostnames = {
             h.strip().lower() for h in (additional_hostnames or []) if h.strip()
         }
-        self.wildcard_patterns = [
-            w.strip().lower() for w in (wildcard_patterns or []) if w.strip()
-        ]
-        self.excluded_patterns = [
-            e.strip().lower() for e in (excluded_patterns or []) if e.strip()
-        ]
+        self.wildcard_patterns = [w.strip().lower() for w in (wildcard_patterns or []) if w.strip()]
+        self.excluded_patterns = [e.strip().lower() for e in (excluded_patterns or []) if e.strip()]
         self.ip_ranges: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
         for r in ip_ranges or []:
             with contextlib.suppress(ValueError):
@@ -149,9 +145,7 @@ class ScopeGuard:
         if self.authorization:
             now = datetime.now(UTC)
             if self.authorization.revoked:
-                reason = (
-                    f"Authorization revoked: {self.authorization.revocation_reason or 'Access revoked by operator.'}"
-                )
+                reason = f"Authorization revoked: {self.authorization.revocation_reason or 'Access revoked by operator.'}"
                 return ScopeDecision(is_allowed=False, reason=reason)
             if self.authorization.starts_at and now < self.authorization.starts_at:
                 return ScopeDecision(

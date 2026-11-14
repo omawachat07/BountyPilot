@@ -21,8 +21,28 @@ from bountypilot.network.response import GuardedResponse
 
 logger = logging.getLogger(__name__)
 
-LLM_PATH_KEYWORDS = {"chat", "generate", "completion", "completions", "llm", "ai", "ask", "agent", "prompt", "embed"}
-LLM_PARAM_KEYWORDS = {"prompt", "query", "message", "input", "instructions", "question", "text", "context"}
+LLM_PATH_KEYWORDS = {
+    "chat",
+    "generate",
+    "completion",
+    "completions",
+    "llm",
+    "ai",
+    "ask",
+    "agent",
+    "prompt",
+    "embed",
+}
+LLM_PARAM_KEYWORDS = {
+    "prompt",
+    "query",
+    "message",
+    "input",
+    "instructions",
+    "question",
+    "text",
+    "context",
+}
 
 SYSTEM_PROMPT_PATTERNS = [
     re.compile(r"you are a helpful assistant", re.IGNORECASE),
@@ -47,7 +67,9 @@ class AIAppSecAnalyzer(BaseAnalyzer):
 
     analyzer_id = "ai_appsec"
     name = "Specialized AI Application Security Analyzer"
-    description = "Defensive assessment of AI, LLM, and agentic workflows against OWASP Top 10 for LLM risks."
+    description = (
+        "Defensive assessment of AI, LLM, and agentic workflows against OWASP Top 10 for LLM risks."
+    )
 
     def analyze(
         self,
@@ -115,7 +137,9 @@ class AIAppSecAnalyzer(BaseAnalyzer):
         for pattern in SYSTEM_PROMPT_PATTERNS:
             match = pattern.search(body_text)
             if match:
-                snippet = body_text[max(0, match.start() - 50) : min(len(body_text), match.end() + 100)]
+                snippet = body_text[
+                    max(0, match.start() - 50) : min(len(body_text), match.end() + 100)
+                ]
                 findings.append(
                     RawFinding(
                         rule_id="BP-LLM-002",
@@ -150,7 +174,9 @@ class AIAppSecAnalyzer(BaseAnalyzer):
         for pattern in TOOL_EXECUTION_PATTERNS:
             match = pattern.search(body_text)
             if match:
-                snippet = body_text[max(0, match.start() - 30) : min(len(body_text), match.end() + 80)]
+                snippet = body_text[
+                    max(0, match.start() - 30) : min(len(body_text), match.end() + 80)
+                ]
                 findings.append(
                     RawFinding(
                         rule_id="BP-LLM-004",
@@ -185,7 +211,9 @@ class AIAppSecAnalyzer(BaseAnalyzer):
                 break
 
         # 4. Insecure Output Handling (LLM02)
-        if (is_llm_path or llm_params) and ("<script>" in body_text.lower() or "javascript:" in body_text.lower()):
+        if (is_llm_path or llm_params) and (
+            "<script>" in body_text.lower() or "javascript:" in body_text.lower()
+        ):
             findings.append(
                 RawFinding(
                     rule_id="BP-LLM-003",

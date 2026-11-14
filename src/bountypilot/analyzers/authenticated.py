@@ -24,7 +24,16 @@ from bountypilot.network.response import GuardedResponse
 logger = logging.getLogger(__name__)
 
 # Common IDOR parameter names
-IDOR_PARAM_NAMES = {"user_id", "userid", "account_id", "accountid", "profile_id", "basket_id", "order_id", "doc_id"}
+IDOR_PARAM_NAMES = {
+    "user_id",
+    "userid",
+    "account_id",
+    "accountid",
+    "profile_id",
+    "basket_id",
+    "order_id",
+    "doc_id",
+}
 
 # Regex matching resource paths with numeric or UUID identifiers (e.g. /users/123, /accounts/uuid)
 IDOR_PATH_PATTERN = re.compile(
@@ -60,7 +69,19 @@ class AccessControlAnalyzer(BaseAnalyzer):
         # 1. Credentials or Session Tokens Exposed in URL Query Strings
         for param_name, vals in params.items():
             lower_name = param_name.lower()
-            if any(tok in lower_name for tok in ("token", "access_token", "jwt", "apikey", "api_key", "session_id", "sessionid", "auth")):
+            if any(
+                tok in lower_name
+                for tok in (
+                    "token",
+                    "access_token",
+                    "jwt",
+                    "apikey",
+                    "api_key",
+                    "session_id",
+                    "sessionid",
+                    "auth",
+                )
+            ):
                 val = vals[0] if vals else ""
                 if len(val) >= 8:
                     findings.append(

@@ -47,7 +47,9 @@ class GenericWebHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "text/html")
             self.send_header("X-Frame-Options", "DENY")
             self.end_headers()
-            self.wfile.write(b"<html><body><h1>Corporate Web</h1><a href='/about'>About</a><a href='/contact'>Contact</a></body></html>")
+            self.wfile.write(
+                b"<html><body><h1>Corporate Web</h1><a href='/about'>About</a><a href='/contact'>Contact</a></body></html>"
+            )
         elif path in ("/about", "/contact"):
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
@@ -110,7 +112,9 @@ class JuiceShopLabHandler(http.server.SimpleHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
             self.end_headers()
-            self.wfile.write(b"<html><body><h1>OWASP Juice Shop</h1><a href='/api/Products'>Products</a><a href='/#/score-board'>ScoreBoard</a></body></html>")
+            self.wfile.write(
+                b"<html><body><h1>OWASP Juice Shop</h1><a href='/api/Products'>Products</a><a href='/#/score-board'>ScoreBoard</a></body></html>"
+            )
         elif path == "/api/Products":
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -202,8 +206,12 @@ def main() -> None:
             additional_hostnames=t1_def.additional_hostnames,
         )
         assert guard1.validate_url("http://127.0.0.1:18082/api/Products").is_allowed is True
-        assert guard1.validate_url("http://127.0.0.1:18080/").is_allowed is False  # port 18080 not allowed
-        assert guard1.validate_url("http://169.254.169.254/latest/meta-data").is_allowed is False  # Cloud metadata blocked
+        assert (
+            guard1.validate_url("http://127.0.0.1:18080/").is_allowed is False
+        )  # port 18080 not allowed
+        assert (
+            guard1.validate_url("http://169.254.169.254/latest/meta-data").is_allowed is False
+        )  # Cloud metadata blocked
         print("  ✓ Target 1 registered & persisted (Environment: local-lab)")
         print("  ✓ ScopeGuard correctly permits loopback port 18082, blocks port 18080 & metadata")
 
@@ -224,7 +232,9 @@ def main() -> None:
         res1 = orchestrator1.run_assessment(eng1.engagement_id, endpoints1, resp_map1)
         findings1 = FindingCorrelator.correlate(eng1.engagement_id, res1.raw_findings)
         repo.save_findings(findings1)
-        print(f"  ✓ Analyzer run complete: {len(findings1)} findings consolidated ({len(res1.checks)} checks)")
+        print(
+            f"  ✓ Analyzer run complete: {len(findings1)} findings consolidated ({len(res1.checks)} checks)"
+        )
 
         # =========================================================================
         # TARGET 2: Separate Web Application on Port 18080 (Environment: development)
@@ -274,7 +284,9 @@ def main() -> None:
             additional_hostnames=t2_def.additional_hostnames,
         )
         assert guard2.validate_url("http://127.0.0.1:18080/about").is_allowed is True
-        assert guard2.validate_url("http://127.0.0.1:18082/").is_allowed is False  # Target 1 port blocked
+        assert (
+            guard2.validate_url("http://127.0.0.1:18082/").is_allowed is False
+        )  # Target 1 port blocked
         assert guard2.validate_url("http://169.254.169.254/latest/meta-data").is_allowed is False
         print("  ✓ Target 2 registered & persisted (Environment: development)")
         print("  ✓ ScopeGuard correctly permits port 18080, blocks port 18082 & metadata")
@@ -294,7 +306,9 @@ def main() -> None:
         res2 = orchestrator2.run_assessment(eng2.engagement_id, endpoints2, resp_map2)
         findings2 = FindingCorrelator.correlate(eng2.engagement_id, res2.raw_findings)
         repo.save_findings(findings2)
-        print(f"  ✓ Analyzer run complete: {len(findings2)} findings consolidated ({len(res2.checks)} checks)")
+        print(
+            f"  ✓ Analyzer run complete: {len(findings2)} findings consolidated ({len(res2.checks)} checks)"
+        )
 
         # =========================================================================
         # TARGET 3: Local API Application on Port 18081 (Environment: staging)
@@ -344,7 +358,9 @@ def main() -> None:
             additional_hostnames=t3_def.additional_hostnames,
         )
         assert guard3.validate_url("http://127.0.0.1:18081/openapi.json").is_allowed is True
-        assert guard3.validate_url("http://127.0.0.1:18080/").is_allowed is False  # Target 2 port blocked
+        assert (
+            guard3.validate_url("http://127.0.0.1:18080/").is_allowed is False
+        )  # Target 2 port blocked
         assert guard3.validate_url("http://169.254.169.254/").is_allowed is False
         print("  ✓ Target 3 registered & persisted (Environment: staging)")
         print("  ✓ ScopeGuard correctly permits port 18081, blocks other ports & metadata")
@@ -417,15 +433,25 @@ def main() -> None:
 
         # Validate multi-host scope boundaries
         assert guard4.validate_url("https://portal.target-corp.local:8443/login").is_allowed is True
-        assert guard4.validate_url("https://api.target-corp.local:8443/v1/health").is_allowed is True
+        assert (
+            guard4.validate_url("https://api.target-corp.local:8443/v1/health").is_allowed is True
+        )
         assert guard4.validate_url("https://auth.target-corp.local:443/oauth").is_allowed is True
         assert guard4.validate_url("https://sub.portal.target-corp.local:8443/").is_allowed is True
-        assert guard4.validate_url("https://portal.target-corp.local:8080/").is_allowed is False  # port 8080 out of scope
-        assert guard4.validate_url("https://unauthorized-domain.com:8443/").is_allowed is False  # domain out of scope
-        assert guard4.validate_url("http://169.254.169.254/latest/meta-data").is_allowed is False  # metadata blocked
+        assert (
+            guard4.validate_url("https://portal.target-corp.local:8080/").is_allowed is False
+        )  # port 8080 out of scope
+        assert (
+            guard4.validate_url("https://unauthorized-domain.com:8443/").is_allowed is False
+        )  # domain out of scope
+        assert (
+            guard4.validate_url("http://169.254.169.254/latest/meta-data").is_allowed is False
+        )  # metadata blocked
         print("  ✓ Target 4 registered & persisted (Environment: production)")
         print("  ✓ Multi-host ScopeGuard permits primary + 2 additional hostnames + subdomains")
-        print("  ✓ ScopeGuard strictly blocks unauthorized domains, unauthorized ports, and cloud metadata")
+        print(
+            "  ✓ ScopeGuard strictly blocks unauthorized domains, unauthorized ports, and cloud metadata"
+        )
 
         # =========================================================================
         # DATABASE RETRIEVAL VERIFICATION (Schema v4)

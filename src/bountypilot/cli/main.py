@@ -476,7 +476,9 @@ def handle_recon(args: argparse.Namespace, repo: Repository) -> int:
     print(f"    - Technology Fingerprints  : {len(summary.technologies)}")
 
     for t in summary.technologies:
-        print(f"      * [{t.category.upper()}] {t.tech_name} ({t.confidence.value}) via {t.evidence_source}")
+        print(
+            f"      * [{t.category.upper()}] {t.tech_name} ({t.confidence.value}) via {t.evidence_source}"
+        )
 
     return 0
 

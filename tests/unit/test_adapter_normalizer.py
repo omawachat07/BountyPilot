@@ -55,10 +55,12 @@ def test_subfinder_normalization_and_scope_guard() -> None:
         port=443,
         allow_subdomains=True,
     )
-    dns = MockDNSResolver({
-        "api.example.com": ["93.184.216.34"],
-        "external-leak.com": ["198.51.100.1"],
-    })
+    dns = MockDNSResolver(
+        {
+            "api.example.com": ["93.184.216.34"],
+            "external-leak.com": ["198.51.100.1"],
+        }
+    )
     guard = ScopeGuard(target_url=target.normalized_url, allow_subdomains=True, dns_resolver=dns)
 
     # In-scope asset

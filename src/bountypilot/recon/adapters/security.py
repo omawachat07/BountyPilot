@@ -68,7 +68,9 @@ class AdapterSecurityEnforcer:
         # 3. Extract and normalize hostname and scheme
         clean_input = target_input.strip()
         if not clean_input.startswith(("http://", "https://")):
-            port_part = f":{ports[0]}" if (ports and len(ports) == 1 and ":" not in clean_input) else ""
+            port_part = (
+                f":{ports[0]}" if (ports and len(ports) == 1 and ":" not in clean_input) else ""
+            )
             scheme = "http" if (scope_guard and scope_guard.allow_private_network) else "https"
             url_to_test = f"{scheme}://{clean_input}{port_part}/"
         else:
@@ -86,7 +88,11 @@ class AdapterSecurityEnforcer:
         # 5. ScopeGuard URL evaluation
         decision = scope_guard.validate_url(url_to_test)
         if not decision.is_allowed:
-            if "SSRF violation" in decision.reason or "cloud metadata" in decision.reason.lower() or "private" in decision.reason.lower():
+            if (
+                "SSRF violation" in decision.reason
+                or "cloud metadata" in decision.reason.lower()
+                or "private" in decision.reason.lower()
+            ):
                 raise SSRFProtectionError(
                     f"Target '{target_input}' triggered SSRF protection: {decision.reason}"
                 )
