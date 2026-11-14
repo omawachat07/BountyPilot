@@ -1,8 +1,10 @@
-# BountyPilot
+<p align="center">
+  <img src="frontend/public/logo.svg" alt="BountyPilot logo" width="220">
+</p>
 
-**Defensive Web Application Security Assessment Platform**
+# BountyPilot — Web Application Security Assessment
 
-BountyPilot is a local, offline-first Python cybersecurity platform designed to inspect explicitly authorized web applications, identify security configuration weaknesses, preserve evidence, and produce audit-ready reports.
+**BountyPilot** — A defensive assessment platform for authorized web applications, focused on security configuration review, evidence collection, and reporting.
 
 ---
 
