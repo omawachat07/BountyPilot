@@ -42,6 +42,7 @@ dev = [
     "ruff>=0.1.6",
     "mypy>=1.7.0",
     "pip-audit>=2.7.0",
+    "playwright>=1.40.0",
 ]
 
 [project.scripts]
