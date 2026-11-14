@@ -30,6 +30,16 @@ jobs:
         python -m pip install --upgrade pip
         pip install -e ".[dev,ui]"
 
+    - name: Install Chromium for browser tests
+      run: |
+        python -m playwright install chromium
+      if: runner.os == 'Windows'
+
+    - name: Install Chromium and system dependencies for browser tests
+      run: |
+        python -m playwright install --with-deps chromium
+      if: runner.os == 'Linux'
+
     - name: Lint and Format with Ruff
       run: |
         python -m ruff check .
