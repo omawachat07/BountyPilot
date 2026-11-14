@@ -91,8 +91,13 @@ def normalize_target_url(url_string: str) -> NormalizedURL:
         raise InvalidTargetError(f"Invalid domain name or IDNA encoding error: {exc}") from exc
 
     # Port normalization
-    if parsed.port is not None:
-        port = parsed.port
+    try:
+        parsed_port = parsed.port
+    except ValueError as exc:
+        raise InvalidTargetError(f"Invalid port number: {exc}") from exc
+
+    if parsed_port is not None:
+        port = parsed_port
         if not (1 <= port <= 65535):
             raise InvalidTargetError(f"Invalid port number: {port}")
     else:

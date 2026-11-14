@@ -112,4 +112,5 @@ exclude_lines = [
     "if TYPE_CHECKING:",
     "raise NotImplementedError",
     "def __repr__",
+    "if __name__ == .__main__.:",
 ]

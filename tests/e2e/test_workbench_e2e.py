@@ -86,18 +86,19 @@ def test_public_and_workbench_ui_flow(live_server: str, tmp_path: object):
         assert sidebar.get_by_text("Reports").is_visible()
         assert sidebar.get_by_text("Scan History").is_visible()
         assert sidebar.get_by_text("Methodology & Docs").is_visible()
-        assert sidebar.get_by_text("Settings").is_visible()
+        assert sidebar.get_by_text("AI Intelligence").is_visible()
+        assert sidebar.get_by_text("Settings").count() == 0
         assert sidebar.get_by_text("Engine Diagnostics").count() == 0
 
-        # 6. Test Settings page
-        sidebar.get_by_text("Settings").click()
+        # 6. Test AI Intelligence page
+        sidebar.get_by_text("AI Intelligence").click()
         page.wait_for_timeout(400)
-        assert page.get_by_text("SSRF Cloud Metadata Unconditional Blocklist").is_visible()
-        assert page.get_by_text("169.254.169.254").is_visible()
+        assert page.get_by_text("AI Intelligence & Triage Workbench").is_visible()
 
         # 7. Test Methodology & Docs page
         sidebar.get_by_text("Methodology & Docs").click()
         page.wait_for_timeout(400)
+        assert page.get_by_text("169.254.169.254").is_visible()
         assert page.get_by_text("Assessment Methodology & Standards").is_visible()
 
         # 8. Test Direct Diagnostics Route (/diagnostics)

@@ -319,3 +319,53 @@ def test_engagement_lifecycle_and_authorization() -> None:
     assert manager.delete_engagement(eng.engagement_id) is True
     with pytest.raises(RecordNotFoundError):
         manager.get_engagement(eng.engagement_id)
+
+
+def test_url_normalization_validation_failures() -> None:
+    """Verify robust rejection of invalid URLs and edge-case inputs."""
+    with pytest.raises(InvalidTargetError, match="cannot be empty"):
+        normalize_target_url("")
+
+    with pytest.raises(InvalidTargetError, match="cannot be empty"):
+        normalize_target_url("   ")
+
+    with pytest.raises(InvalidTargetError, match="Invalid port number"):
+        normalize_target_url("http://example.com:0")
+
+    with pytest.raises(InvalidTargetError, match="Invalid port number"):
+        normalize_target_url("http://example.com:65536")
+
+    with pytest.raises(InvalidTargetError, match="Target URL must include a valid hostname"):
+        normalize_target_url("http://")
+
+    with pytest.raises(InvalidTargetError):
+        normalize_target_url("http://" + "x" * 1000 + ".com")
+
+
+def test_adapter_security_enforcer_clamping_and_audit() -> None:
+    """Verify safety clamping and audit creation in AdapterSecurityEnforcer."""
+    from bountypilot.recon.adapters.security import (
+        MAX_EXTERNAL_RATE_LIMIT,
+        MAX_EXTERNAL_TIMEOUT_SECONDS,
+        AdapterSecurityEnforcer,
+    )
+
+    assert AdapterSecurityEnforcer.clamp_rate_limit(0) == 1.0
+    assert AdapterSecurityEnforcer.clamp_rate_limit(-5.0) == 1.0
+    assert AdapterSecurityEnforcer.clamp_rate_limit(500.0) == MAX_EXTERNAL_RATE_LIMIT
+    assert AdapterSecurityEnforcer.clamp_rate_limit(2.5) == 2.5
+
+    assert AdapterSecurityEnforcer.clamp_timeout(0) == 60.0
+    assert AdapterSecurityEnforcer.clamp_timeout(-1.0) == 60.0
+    assert AdapterSecurityEnforcer.clamp_timeout(9999.0) == MAX_EXTERNAL_TIMEOUT_SECONDS
+    assert AdapterSecurityEnforcer.clamp_timeout(30.0) == 30.0
+
+    evt = AdapterSecurityEnforcer.create_audit_record(
+        engagement_id="eng-123",
+        tool_name="katana",
+        target="http://127.0.0.1:8000",
+        parameters={"depth": 3},
+    )
+    assert evt.engagement_id == "eng-123"
+    assert evt.event_type == AuditEventType.RECON_STARTED
+    assert "katana" in evt.description
