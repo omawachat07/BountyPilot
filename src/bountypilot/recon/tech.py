@@ -243,7 +243,7 @@ class TechnologyFingerprinter:
         Algorithm: Base64 encode with line breaks every 76 chars, then compute mmh3.
         """
         b64 = base64.encodebytes(favicon_bytes)
-        return mmh3.hash(b64)
+        return int(mmh3.hash(b64))
 
     def analyze_response(
         self,
