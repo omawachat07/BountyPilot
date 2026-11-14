@@ -90,11 +90,14 @@ def test_get_tool_status_unknown_and_installed(temp_manager: ToolchainManager) -
         }
     )
 
-    status = mgr.get_tool_status("subfinder")
-    assert status["name"] == "subfinder"
-    assert status["is_installed"] is True
-    assert "2.17.0" in status["installed_version"]
-    assert status["health_status"] == "active"
+    mock_adapter = MagicMock()
+    mock_adapter.check_availability.return_value = MagicMock(available=True, version="v2.17.0")
+    with patch("bountypilot.tools.manager.ToolRegistry.get_adapter", return_value=mock_adapter):
+        status = mgr.get_tool_status("subfinder")
+        assert status["name"] == "subfinder"
+        assert status["is_installed"] is True
+        assert status["installed_version"] is not None and "2.17.0" in status["installed_version"]
+        assert status["health_status"] == "active"
 
 
 def test_install_tool_mocked_success(temp_manager: ToolchainManager) -> None:

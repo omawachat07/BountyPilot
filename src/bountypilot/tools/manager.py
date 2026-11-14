@@ -261,7 +261,7 @@ class ToolchainManager:
 
         if adapter:
             status = adapter.check_availability()
-            detected_version = status.version
+            detected_version = status.version or manifest.get("installed_version")
             if not status.available:
                 health_status = "degraded"
         else:
