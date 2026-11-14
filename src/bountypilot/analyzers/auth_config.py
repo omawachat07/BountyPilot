@@ -71,6 +71,8 @@ class AuthConfigAnalyzer(BaseAnalyzer):
                     cwe_id="CWE-319",
                     owasp_category="A02:2021-Cryptographic Failures",
                     wstg_id="WSTG-CRYP-03",
+                    response_status=response.status_code,
+                    method=response.method,
                 )
             )
 
@@ -100,6 +102,8 @@ class AuthConfigAnalyzer(BaseAnalyzer):
                             cwe_id="CWE-598",
                             owasp_category="A07:2021-Identification and Authentication Failures",
                             wstg_id="WSTG-INFO-05",
+                            response_status=response.status_code,
+                            method=response.method,
                         )
                     )
 
@@ -134,6 +138,8 @@ class AuthConfigAnalyzer(BaseAnalyzer):
                         cwe_id="CWE-319",
                         owasp_category="A02:2021-Cryptographic Failures",
                         wstg_id="WSTG-CRYP-03",
+                        response_status=response.status_code,
+                        method=response.method,
                     )
                 )
 

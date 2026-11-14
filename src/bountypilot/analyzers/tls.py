@@ -46,6 +46,8 @@ class TlsHttpsAnalyzer(BaseAnalyzer):
                     remediation="Enforce HTTPS across all application endpoints and configure HTTP-to-HTTPS 301 redirection.",
                     cwe_id="CWE-319",
                     heuristic_score=7.0,
+                    response_status=response.status_code,
+                    method=response.method,
                 )
             )
 

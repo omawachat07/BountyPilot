@@ -26,6 +26,14 @@ class JuiceShopLabHandler(http.server.SimpleHTTPRequestHandler):
         """Suppress noisy request logs."""
         pass
 
+    def end_headers(self) -> None:
+        """Inject global defensive middleware headers when fixes are active."""
+        if CONFIG_STATE["fix_csp"]:
+            self.send_header("Content-Security-Policy", "default-src 'self'")
+        if CONFIG_STATE["fix_xfo"]:
+            self.send_header("X-Frame-Options", "DENY")
+        super().end_headers()
+
     def do_HEAD(self) -> None:
         self.do_GET()
 
@@ -68,13 +76,6 @@ class JuiceShopLabHandler(http.server.SimpleHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("X-Powered-By", "Express")
-
-            # Apply security headers if fix enabled
-            if CONFIG_STATE["fix_csp"]:
-                self.send_header("Content-Security-Policy", "default-src 'self'")
-            if CONFIG_STATE["fix_xfo"]:
-                self.send_header("X-Frame-Options", "DENY")
-
             self.end_headers()
             html = """<!DOCTYPE html>
 <html lang="en">

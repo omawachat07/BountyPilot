@@ -1,0 +1,143 @@
+{
+  "subfinder": {
+    "name": "subfinder",
+    "display_name": "ProjectDiscovery Subfinder",
+    "installed_version": "2.17.0",
+    "pinned_version": "v2.17.0",
+    "executable_path": "C:\\\\BountyPilot\\\\tools\\\\subfinder\\\\subfinder.exe",
+    "sha256_checksum": "a3fd612928d591fb31c1e59a2e06055e364421ba32251e553073f5673a2d3103",
+    "health_status": "active",
+    "last_verification": "2026-11-14T14:27:53.914616+00:00",
+    "download_url": "https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_windows_amd64.zip",
+    "license": "MIT",
+    "capabilities": [
+      "passive_subdomain_discovery",
+      "certificate_transparency",
+      "dns_recon"
+    ]
+  },
+  "dnsx": {
+    "name": "dnsx",
+    "display_name": "ProjectDiscovery DNSx",
+    "installed_version": "1.3.1",
+    "pinned_version": "v1.3.1",
+    "executable_path": "C:\\\\BountyPilot\\\\tools\\\\dnsx\\\\dnsx.exe",
+    "sha256_checksum": "112c2d62d67d26a1b940ed9d10d500d2aa1ee3e3e18393d181ac4969936b9d96",
+    "health_status": "active",
+    "last_verification": "2026-11-14T14:27:53.914632+00:00",
+    "download_url": "https://github.com/projectdiscovery/dnsx/releases/download/v1.3.1/dnsx_1.3.1_windows_amd64.zip",
+    "license": "MIT",
+    "capabilities": [
+      "multi_record_dns_query",
+      "wildcard_filtering",
+      "dns_resolution"
+    ]
+  },
+  "httpx": {
+    "name": "httpx",
+    "display_name": "ProjectDiscovery HTTPx",
+    "installed_version": "1.12.0",
+    "pinned_version": "v1.12.0",
+    "executable_path": "C:\\\\BountyPilot\\\\tools\\\\httpx\\\\httpx.exe",
+    "sha256_checksum": "14d8ccaa2d95ce9365162682f1a2ba3f14d2000bb4bfb0924af65ec5163ae021",
+    "health_status": "active",
+    "last_verification": "2026-11-14T14:27:53.914635+00:00",
+    "download_url": "https://github.com/projectdiscovery/httpx/releases/download/v1.12.0/httpx_1.12.0_windows_amd64.zip",
+    "license": "MIT",
+    "capabilities": [
+      "http_probing",
+      "tls_metadata",
+      "tech_fingerprinting",
+      "status_codes"
+    ]
+  },
+  "katana": {
+    "name": "katana",
+    "display_name": "ProjectDiscovery Katana",
+    "installed_version": "1.8.0",
+    "pinned_version": "v1.8.0",
+    "executable_path": "C:\\\\BountyPilot\\\\tools\\\\katana\\\\katana.exe",
+    "sha256_checksum": "8013253e3092e08524527a5c3f7ebd70747acc4bb51414858f8e6dffeb17f907",
+    "health_status": "active",
+    "last_verification": "2026-11-14T14:27:53.914637+00:00",
+    "download_url": "https://github.com/projectdiscovery/katana/releases/download/v1.8.0/katana_1.8.0_windows_amd64.zip",
+    "license": "MIT",
+    "capabilities": [
+      "web_crawling",
+      "js_endpoint_discovery",
+      "api_route_mapping",
+      "form_parsing"
+    ]
+  },
+  "nuclei": {
+    "name": "nuclei",
+    "display_name": "ProjectDiscovery Nuclei",
+    "installed_version": "3.11.1",
+    "pinned_version": "v3.11.1",
+    "executable_path": "C:\\\\BountyPilot\\\\tools\\\\nuclei\\\\nuclei.exe",
+    "sha256_checksum": "bb6cb9ff8939b753f6fcab06fd30a15f5bc61d8382a597871334c007a85ff9d2",
+    "health_status": "active",
+    "last_verification": "2026-11-14T14:27:53.914640+00:00",
+    "download_url": "https://github.com/projectdiscovery/nuclei/releases/download/v3.11.1/nuclei_3.11.1_windows_amd64.zip",
+    "license": "MIT",
+    "capabilities": [
+      "vulnerability_scanning",
+      "cve_verification",
+      "security_misconfigurations"
+    ]
+  },
+  "naabu": {
+    "name": "naabu",
+    "display_name": "ProjectDiscovery Naabu",
+    "installed_version": "2.7.0",
+    "pinned_version": "v2.7.0",
+    "executable_path": "C:\\\\BountyPilot\\\\tools\\\\naabu\\\\naabu.exe",
+    "sha256_checksum": "57f014880ec4d8cfe9d23d7a185d1b478f7867fc6f5fef63be1af835a4c5639a",
+    "health_status": "active",
+    "last_verification": "2026-11-14T14:27:53.914642+00:00",
+    "download_url": "https://github.com/projectdiscovery/naabu/releases/download/v2.7.0/naabu_2.7.0_windows_amd64.zip",
+    "license": "MIT",
+    "capabilities": [
+      "port_discovery",
+      "tcp_connect_scanning",
+      "authorized_port_bounds"
+    ]
+  },
+  "nuclei_templates": {
+    "name": "nuclei-templates",
+    "display_name": "ProjectDiscovery Nuclei Templates",
+    "installed_version": "v10.5.2 (commit 5442582)",
+    "pinned_version": "v10.5.2",
+    "executable_path": "C:\\\\BountyPilot\\\\tools\\\\nuclei-templates",
+    "sha256_checksum": "24551e1ef6a5f99f6a0a3cb98abc4325a1e554367d2a8ce09caaf82d860cd50b",
+    "health_status": "active",
+    "last_verification": "2026-11-14T14:27:53.914644+00:00",
+    "download_url": "https://github.com/projectdiscovery/nuclei-templates/archive/refs/tags/v10.5.2.zip",
+    "license": "MIT",
+    "capabilities": [
+      "http",
+      "dns",
+      "ssl",
+      "network",
+      "technologies",
+      "misconfiguration"
+    ]
+  },
+  "nmap": {
+    "name": "nmap",
+    "display_name": "Nmap Security Scanner",
+    "installed_version": "7.99",
+    "pinned_version": "v7.99",
+    "executable_path": "C:\\\\Program Files (x86)\\\\Nmap\\\\nmap.exe",
+    "sha256_checksum": "host_installed",
+    "health_status": "active",
+    "last_verification": "2026-11-14T14:27:53.914646+00:00",
+    "download_url": "https://nmap.org/dist/nmap-7.95-win32.zip",
+    "license": "NPSL",
+    "capabilities": [
+      "service_version_detection",
+      "port_discovery",
+      "os_fingerprinting"
+    ]
+  }
+}

@@ -21,7 +21,7 @@ class HttpxCliAdapter(ToolAdapter):
     Wraps the external ProjectDiscovery 'httpx' HTTP probing tool.
 
     Enforces:
-    - Tested compatibility with Httpx v1.3.0 - v1.6.x.
+    - Tested compatibility with Httpx v1.3.0 - v1.12.x+.
     - Probing bounded strictly to authorized target URL/hostname.
     - Max redirect clamping to prevent redirect-based SSRF into private networks.
     - Normalization of discovered technologies into TechnologyFingerprint records.
@@ -33,7 +33,7 @@ class HttpxCliAdapter(ToolAdapter):
             binary_name="httpx",
             display_name="ProjectDiscovery Httpx CLI",
             custom_path=custom_path,
-            supported_versions="v1.3.0 - v1.6.x",
+            supported_versions="v1.3.0 - v1.12.x+",
             version_flag="-version",
             version_regex=r"httpx\s+version\s+v?([0-9]+\.[0-9]+\.[0-9]+)|Current\s+Version:\s*v?([0-9]+\.[0-9]+\.[0-9]+)",
         )

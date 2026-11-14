@@ -337,5 +337,37 @@ class ToolOutputNormalizer:
                 probe_evidence=f"naabu tcp-connect probe reported port {port_num} open",
                 discovered_at=datetime.now(UTC),
             )
+        return None
+
+    @staticmethod
+    def normalize_katana_record(
+        record: dict[str, Any],
+        engagement_id: str,
+        scope_guard: ScopeGuard | None = None,
+    ) -> EndpointRecord | None:
+        """Convert Katana JSON record into EndpointRecord."""
+        _ = engagement_id
+        req = record.get("request", {})
+        url = req.get("endpoint") or record.get("url") or record.get("endpoint")
+        if not url:
+            return None
+
+        method = req.get("method") or record.get("method", "GET")
+        resp = record.get("response", {})
+        status_code = resp.get("status_code", 200)
+
+        if scope_guard:
+            decision = scope_guard.validate_url(url)
+            if not decision.is_allowed:
+                return None
+
+        return EndpointRecord(
+            url=url,
+            method=method.upper(),
+            status_code=status_code,
+            content_type=resp.get("content_type", ""),
+            byte_size=resp.get("content_length", 0) or 0,
+            discovered_at=datetime.now(UTC),
+        )
 
         return None

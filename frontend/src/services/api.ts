@@ -263,18 +263,211 @@ export const api = {
     return res.json();
   },
 
-  async runTool(
-    engagementId: string,
-    toolName: string,
-    params: { ports?: number[]; rate_limit?: number; timeout?: number }
-  ): Promise<import('../types').ToolRunResult> {
-    const res = await fetch(`${API_BASE}/recon/${engagementId}/tools/${toolName}/run`, {
+  // Dashboard Overview
+  async getDashboardOverview(): Promise<import('../types').DashboardOverview> {
+    const res = await fetch(`${API_BASE}/dashboard/overview`);
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to fetch dashboard overview');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  // Bug Bounty Programs
+  async listPrograms(): Promise<import('../types').Program[]> {
+    const res = await fetch(`${API_BASE}/programs`);
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to fetch programs');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async createProgram(data: {
+    name: string;
+    description?: string;
+    platform?: string;
+    policy_url?: string;
+    contact_email?: string;
+  }): Promise<import('../types').Program> {
+    const res = await fetch(`${API_BASE}/programs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params),
+      body: JSON.stringify(data),
     });
     if (!res.ok) {
-      const msg = await parseErrorResponse(res, `Failed to run ${toolName}`);
+      const msg = await parseErrorResponse(res, 'Failed to create program');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async deleteProgram(programId: string): Promise<void> {
+    const res = await fetch(`${API_BASE}/programs/${programId}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to delete program');
+      throw new Error(msg);
+    }
+  },
+
+  async importProgramScope(
+    programId: string,
+    scopeText: string,
+    environment: string = 'production'
+  ): Promise<any> {
+    const res = await fetch(`${API_BASE}/programs/${programId}/import-scope`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        scope_text: scopeText,
+        environment,
+      }),
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to import scope');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async exportProgramScope(programId: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/programs/${programId}/export-scope`);
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to export scope');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  // Managed Security Toolchain
+  async listManagedTools(): Promise<import('../types').ManagedTool[]> {
+    const res = await fetch(`${API_BASE}/tools`);
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to fetch managed tools');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async previewToolInstall(toolName: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/tools/${toolName}/preview`, {
+      method: 'POST',
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, `Failed to preview installation of ${toolName}`);
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async installTool(toolName: string, confirm: boolean): Promise<any> {
+    const res = await fetch(`${API_BASE}/tools/${toolName}/install`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm }),
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, `Failed to install ${toolName}`);
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  // AI-Assisted Analysis
+  async getAIStatus(): Promise<import('../types').AIStatus> {
+    const res = await fetch(`${API_BASE}/ai/status`);
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to fetch AI status');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async analyzeFindingAI(findingId: string): Promise<import('../types').AIAnalysis> {
+    const res = await fetch(`${API_BASE}/ai/analyze-finding/${findingId}`, {
+      method: 'POST',
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to analyze finding with AI');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async assessFalsePositiveAI(findingId: string): Promise<import('../types').AIFalsePositiveAssessment> {
+    const res = await fetch(`${API_BASE}/ai/false-positive/${findingId}`, {
+      method: 'POST',
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to assess false positive with AI');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async getRemediationAI(findingId: string): Promise<import('../types').AIRemediation> {
+    const res = await fetch(`${API_BASE}/ai/remediation/${findingId}`, {
+      method: 'POST',
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to generate AI remediation');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async assessPriorityAI(findingId: string, assetCriticality = 'high'): Promise<import('../types').AIPriority> {
+    const res = await fetch(`${API_BASE}/ai/priority/${findingId}?asset_criticality=${encodeURIComponent(assetCriticality)}`, {
+      method: 'POST',
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to score priority with AI');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async draftReportSummaryAI(payload: {
+    program_name: string;
+    target_url: string;
+    findings_count: number;
+    critical_count: number;
+    high_count: number;
+  }): Promise<{ summary: string; is_ai_generated: boolean; provider: string }> {
+    const res = await fetch(`${API_BASE}/ai/draft-report-summary`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to draft AI report summary');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  // Target Lifecycle
+  async toggleArchiveTarget(engagementId: string, archived: boolean): Promise<Engagement> {
+    const res = await fetch(`${API_BASE}/targets/${engagementId}/archive?archived=${archived}`, {
+      method: 'PATCH',
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to update target archive status');
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  async revokeAuthorization(engagementId: string, reason: string): Promise<Engagement> {
+    const res = await fetch(`${API_BASE}/targets/${engagementId}/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+    if (!res.ok) {
+      const msg = await parseErrorResponse(res, 'Failed to revoke authorization');
       throw new Error(msg);
     }
     return res.json();

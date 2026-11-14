@@ -21,7 +21,7 @@ class DnsxAdapter(ToolAdapter):
     Wraps the external ProjectDiscovery 'dnsx' DNS resolution tool.
 
     Enforces:
-    - Tested compatibility with Dnsx v1.1.0 - v1.2.x.
+    - Tested compatibility with Dnsx v1.1.0 - v1.3.x+.
     - Structured queries for A, AAAA, CNAME, MX, NS, TXT, and SOA records.
     - Query rate limiting and timeout enforcement.
     - ScopeGuard validation on all resolved IP addresses.
@@ -32,7 +32,7 @@ class DnsxAdapter(ToolAdapter):
             binary_name="dnsx",
             display_name="ProjectDiscovery Dnsx",
             custom_path=custom_path,
-            supported_versions="v1.1.0 - v1.2.x",
+            supported_versions="v1.1.0 - v1.3.x+",
             version_flag="-version",
             version_regex=r"dnsx\s+version\s+v?([0-9]+\.[0-9]+\.[0-9]+)|Current\s+Version:\s*v?([0-9]+\.[0-9]+\.[0-9]+)",
         )

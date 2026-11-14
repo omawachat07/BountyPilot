@@ -17,7 +17,9 @@ from bountypilot.recon.adapters import (
     AdapterSecurityEnforcer,
     DnsxAdapter,
     HttpxCliAdapter,
+    KatanaAdapter,
     NaabuAdapter,
+    NmapAdapter,
     NucleiAdapter,
     NucleiTemplatePolicy,
     SubfinderAdapter,
@@ -62,9 +64,9 @@ class LabTargetHandler(http.server.SimpleHTTPRequestHandler):
         pass  # Suppress console logging during lab execution
 
 
-def start_local_lab_server() -> socketserver.TCPServer:
+def start_local_lab_server() -> http.server.ThreadingHTTPServer:
     """Start threaded loopback server for authorized local testing."""
-    server = socketserver.TCPServer((LAB_HOST, LAB_PORT), LabTargetHandler)
+    server = http.server.ThreadingHTTPServer((LAB_HOST, LAB_PORT), LabTargetHandler)
     server.allow_reuse_address = True
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
@@ -139,7 +141,16 @@ def run_integration_procedure() -> None:
         print(f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s")
         print(f"      Discovered Endpoints: {len(res.metadata.get('endpoints', []))}")
 
-    # 2. Naabu
+    # 2. Katana Crawler
+    katana_adapter = KatanaAdapter()
+    if katana_adapter.is_available:
+        print("  --> Executing real 'katana' web crawler...")
+        AdapterSecurityEnforcer.validate_adapter_execution(eng, target_def.normalized_url, guard)
+        res = katana_adapter.run(target=target_def.normalized_url, engagement_id=eng.engagement_id, crawl_timeout=15.0)
+        print(f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s")
+        print(f"      Discovered Routes: {len(res.metadata.get('endpoints', []))}")
+
+    # 3. Naabu Port Scanner
     naabu_adapter = NaabuAdapter()
     if naabu_adapter.is_available:
         print("  --> Executing real 'naabu' TCP connect scan on port 18080...")
@@ -147,6 +158,15 @@ def run_integration_procedure() -> None:
         res = naabu_adapter.run(target=LAB_HOST, engagement_id=eng.engagement_id, ports=[LAB_PORT])
         print(f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s")
         print(f"      Open Ports Found: {[p.port for p in res.metadata.get('ports', [])]}")
+
+    # 4. Nmap Security Scanner
+    nmap_adapter = NmapAdapter()
+    if nmap_adapter.is_available:
+        print("  --> Executing real 'nmap' unprivileged TCP connect scan (-sT)...")
+        AdapterSecurityEnforcer.validate_adapter_execution(eng, LAB_HOST, guard, ports=[LAB_PORT])
+        res = nmap_adapter.run(target=LAB_HOST, engagement_id=eng.engagement_id, ports=[LAB_PORT])
+        print(f"      Exit Code: {res.exit_code}, Status: {res.status.value}, Duration: {res.duration_seconds:.2f}s")
+        print(f"      Services Detected: {[p.service_name for p in res.metadata.get('ports', [])]}")
 
     # 3. Nuclei
     nuclei_adapter = NucleiAdapter()

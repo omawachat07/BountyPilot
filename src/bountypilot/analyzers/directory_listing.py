@@ -34,6 +34,9 @@ class DirectoryListingAnalyzer(BaseAnalyzer):
     ) -> list[RawFinding]:
         findings: list[RawFinding] = []
 
+        if response.status_code in (404, 410):
+            return findings
+
         ct = response.content_type
         if not ("text/html" in ct or "application/xhtml+xml" in ct):
             return findings
@@ -58,13 +61,15 @@ class DirectoryListingAnalyzer(BaseAnalyzer):
                     severity=Severity.MEDIUM,
                     confidence=Confidence.CONFIRMED,
                     affected_url=response.url,
-                    evidence="Page content matched directory listing indicators: 'Index of /' and directory table markers.",
+                    evidence=f"Page content matched directory listing indicators on HTTP {response.status_code}: 'Index of /' and directory table markers.",
                     detection_method="Passive regex and marker analysis of retrieved page HTML.",
                     reproduction_steps=f"Access {response.url} in a web browser and observe directory listing table.",
                     impact="Adversaries can browse directories, discover unlinked files, and locate source code or backup archives.",
                     remediation="Disable automatic directory indexing in web server configuration (e.g. 'Options -Indexes' in Apache, 'autoindex off' in Nginx).",
                     cwe_id="CWE-548",
                     heuristic_score=5.0,
+                    response_status=response.status_code,
+                    method=response.method,
                 )
             )
 

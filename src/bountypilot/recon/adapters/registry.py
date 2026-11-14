@@ -4,7 +4,9 @@ from collections.abc import Callable
 
 from bountypilot.recon.adapters.dnsx import DnsxAdapter
 from bountypilot.recon.adapters.httpx_cli import HttpxCliAdapter
+from bountypilot.recon.adapters.katana import KatanaAdapter
 from bountypilot.recon.adapters.naabu import NaabuAdapter
+from bountypilot.recon.adapters.nmap import NmapAdapter
 from bountypilot.recon.adapters.nuclei import NucleiAdapter
 from bountypilot.recon.adapters.subfinder import SubfinderAdapter
 from bountypilot.recon.adapters.zap import ZapAdapter
@@ -18,11 +20,13 @@ class ToolRegistry:
     """
 
     _ADAPTER_FACTORIES: dict[str, Callable[[], ToolAdapter]] = {
-        "nuclei": NucleiAdapter,
         "subfinder": SubfinderAdapter,
         "dnsx": DnsxAdapter,
         "httpx": HttpxCliAdapter,
+        "katana": KatanaAdapter,
+        "nuclei": NucleiAdapter,
         "naabu": NaabuAdapter,
+        "nmap": NmapAdapter,
         "zap": ZapAdapter,
     }
 

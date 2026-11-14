@@ -42,6 +42,10 @@ class CorsPolicyAnalyzer(BaseAnalyzer):
         if not self.client:
             return findings
 
+        # Non-existent routes should not be audited for application CORS configuration
+        if response.status_code in (404, 410):
+            return findings
+
         # Send benign OPTIONS preflight with Origin header
         headers = {
             "Origin": self.sentinel_origin,
@@ -56,6 +60,9 @@ class CorsPolicyAnalyzer(BaseAnalyzer):
                 cors_resp = self.client.get(response.url, headers=headers)
             except Exception:
                 return findings
+
+        if cors_resp.status_code in (404, 410):
+            return findings
 
         resp_headers = {k.lower(): v for k, v in cors_resp.headers.items()}
         acao = resp_headers.get("access-control-allow-origin")
@@ -91,6 +98,8 @@ class CorsPolicyAnalyzer(BaseAnalyzer):
                     remediation="Explicitly whitelist trusted origins rather than reflecting the request Origin header.",
                     cwe_id="CWE-942",
                     heuristic_score=8.0,
+                    response_status=cors_resp.status_code,
+                    method=cors_resp.method,
                 )
             )
 
@@ -116,6 +125,8 @@ class CorsPolicyAnalyzer(BaseAnalyzer):
                     remediation="Validate Origin headers against a strict whitelist of authorized origins.",
                     cwe_id="CWE-942",
                     heuristic_score=3.5,
+                    response_status=cors_resp.status_code,
+                    method=cors_resp.method,
                 )
             )
 
@@ -140,6 +151,8 @@ class CorsPolicyAnalyzer(BaseAnalyzer):
                     remediation="Do not specify 'null' in Access-Control-Allow-Origin; use explicit trusted domain names.",
                     cwe_id="CWE-942",
                     heuristic_score=5.0 if acac else 3.0,
+                    response_status=cors_resp.status_code,
+                    method=cors_resp.method,
                 )
             )
 
@@ -148,23 +161,31 @@ class CorsPolicyAnalyzer(BaseAnalyzer):
             findings.append(
                 RawFinding(
                     rule_id="CORS_WILDCARD_WITH_CREDENTIALS",
-                    title="Invalid and Insecure CORS Policy (Wildcard with Credentials)",
+                    title="Conflicting CORS Policy (Wildcard Origin with Credentials Blocked by Modern Browsers)",
                     description=(
-                        "The server returned 'Access-Control-Allow-Origin: *' alongside "
-                        "'Access-Control-Allow-Credentials: true'. Standards-compliant browsers reject this, "
-                        "but it indicates a flawed CORS policy design."
+                        "The server returned 'Access-Control-Allow-Origin: *' alongside 'Access-Control-Allow-Credentials: true'. "
+                        "Under W3C and WHATWG Cross-Origin Resource Sharing specifications, user agents are mandated to strictly "
+                        "reject this combination and block client JavaScript access to the response. This configuration represents "
+                        "an invalid or conflicting specification policy rather than a directly exploitable credential theft vulnerability, "
+                        "as compliant browsers refuse to expose credentials or response data to cross-origin callers."
                     ),
                     category="Access Control & CORS",
                     severity=Severity.LOW,
                     confidence=Confidence.CONFIRMED,
                     affected_url=response.url,
-                    evidence="ACAO: '*', ACAC: 'true'.",
-                    detection_method="Non-destructive preflight evaluation.",
-                    reproduction_steps=f"Send OPTIONS to {response.url}.",
-                    impact="Configuration flaw; modern browsers block execution, but legacy agents may exhibit erratic behavior.",
-                    remediation="Specify explicit origin names when Access-Control-Allow-Credentials is enabled.",
+                    evidence="ACAO: '*', ACAC: 'true'. Modern browsers reject this combination, preventing script access.",
+                    detection_method="Non-destructive preflight evaluation of ACAO and ACAC headers.",
+                    reproduction_steps=f"Send OPTIONS to {response.url} with Origin header.",
+                    impact=(
+                        "Modern browsers strictly block cross-origin script access, preventing data theft. However, the conflicting "
+                        "headers indicate a configuration error that may break legitimate client applications or behave inconsistently "
+                        "in non-standard user agents."
+                    ),
+                    remediation="Specify an explicit trusted origin (e.g. 'https://trusted.example.com') when Access-Control-Allow-Credentials is enabled. Never combine wildcard '*' with credentials.",
                     cwe_id="CWE-942",
-                    heuristic_score=3.0,
+                    heuristic_score=2.5,
+                    response_status=cors_resp.status_code,
+                    method=cors_resp.method,
                 )
             )
 

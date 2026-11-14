@@ -130,6 +130,24 @@ class ToolAdapter(ABC):
         """Resolve executable path on host without executing."""
         if self.custom_path and shutil.which(self.custom_path):
             return self.custom_path
+
+        # Managed toolchain path check in C:/BountyPilot/tools
+        from pathlib import Path
+
+        tools_dir = Path("C:/BountyPilot/tools")
+        candidates = [
+            tools_dir / self.binary_name / f"{self.binary_name}.exe",
+            tools_dir / f"{self.binary_name}.exe",
+            tools_dir / self.binary_name / self.binary_name,
+            Path("C:/Program Files (x86)") / self.binary_name.capitalize() / f"{self.binary_name}.exe",
+            Path("C:/Program Files (x86)") / self.binary_name / f"{self.binary_name}.exe",
+            Path("C:/Program Files") / self.binary_name.capitalize() / f"{self.binary_name}.exe",
+            Path("C:/Program Files") / self.binary_name / f"{self.binary_name}.exe",
+        ]
+        for cand in candidates:
+            if cand.is_file():
+                return str(cand)
+
         return shutil.which(self.binary_name)
 
     def detect_version(self, path: str) -> str | None:
@@ -151,7 +169,11 @@ class ToolAdapter(ABC):
             output = f"{res.stdout}\n{res.stderr}"
             match = re.search(self.version_regex, output, re.IGNORECASE)
             if match:
-                self._cached_version = match.group(1)
+                for grp in match.groups():
+                    if grp:
+                        self._cached_version = grp
+                        return self._cached_version
+                self._cached_version = match.group(0)
                 return self._cached_version
         except Exception as exc:
             logger.debug("Failed to detect version for %s: %s", path, exc)
@@ -225,6 +247,7 @@ class ToolAdapter(ABC):
             # Explicitly NO shell=True; list of arguments prevents shell injection
             proc = subprocess.Popen(
                 cmd,
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,

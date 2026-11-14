@@ -83,9 +83,9 @@ export const DiagnosticsPage: React.FC = () => {
           </div>
 
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3.5">
-            <div className="text-[10px] font-mono text-slate-500 uppercase">Database Status</div>
+            <div className="text-[10px] font-mono text-slate-500 uppercase">Storage Health</div>
             <div className="text-base font-bold text-emerald-400 flex items-center gap-1.5 mt-1 font-mono">
-              <CheckCircle2 className="w-4 h-4" /> SQLite WAL OK
+              <CheckCircle2 className="w-4 h-4" /> Storage Engine OK
             </div>
             <div className="text-[10px] text-slate-500 mt-0.5">{health.total_engagements} registered scopes</div>
           </div>

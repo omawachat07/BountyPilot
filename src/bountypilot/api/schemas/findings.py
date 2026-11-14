@@ -12,6 +12,9 @@ class EvidenceItemResponse(BaseModel):
     url: str
     snippet: str
     recorded_at: datetime
+    response_status: int | None = None
+    method: str = "GET"
+    headers_snippet: str | None = None
 
 
 class FindingResponse(BaseModel):
@@ -38,6 +41,13 @@ class FindingResponse(BaseModel):
     last_observed: datetime
     manual_review_notes: str | None = None
     status_notes: str | None = None
+    owasp_category: str | None = None
+    wstg_id: str | None = None
+    root_cause_id: str | None = None
+    root_cause_title: str | None = None
+    is_primary: bool = True
+    correlated_finding_ids: list[str] = Field(default_factory=list)
+    environmental_context: str | None = None
 
 
 class FindingStatusUpdateRequest(BaseModel):

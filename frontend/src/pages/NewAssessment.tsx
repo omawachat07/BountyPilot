@@ -5,20 +5,15 @@ import {
   AlertTriangle,
   CheckCircle2,
   Sliders,
-  RotateCcw,
   StopCircle,
-  Network,
   ArrowRight,
-  Cpu,
   Layers,
   ChevronDown,
   ChevronUp,
-  Globe,
-  FileCode,
   Check,
   Compass,
 } from 'lucide-react';
-import { Engagement, LiveScanStatus, AdapterStatus } from '../types';
+import { Engagement, LiveScanStatus } from '../types';
 import { api } from '../services/api';
 
 interface AssessmentProfile {
@@ -214,11 +209,6 @@ export const NewAssessment: React.FC<NewAssessmentProps> = ({
   const [rateLimitRps, setRateLimitRps] = useState(1.0);
   const [confirmedAuth, setConfirmedAuth] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [adapterStatuses, setAdapterStatuses] = useState<AdapterStatus[]>([]);
-
-  useEffect(() => {
-    api.getAdapterStatuses().then(setAdapterStatuses).catch((e) => console.error(e));
-  }, []);
 
   const selectedProfile =
     ASSESSMENT_PROFILES.find((p) => p.id === selectedProfileId) || ASSESSMENT_PROFILES[1];
@@ -534,84 +524,6 @@ export const NewAssessment: React.FC<NewAssessmentProps> = ({
             </div>
           </div>
 
-          {/* Engine & Pluggable Tool Status (Phase 4A) */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 space-y-4 shadow-sm">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-              <h2 className="text-xs font-mono uppercase font-bold text-slate-300 tracking-wider flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-cyan-400" />
-                Assessment Engines & Tool Availability
-              </h2>
-              <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800 px-2 py-0.5 rounded">
-                Dual-Engine Mode Active
-              </span>
-            </div>
-
-            <p className="text-xs text-slate-400 leading-relaxed">
-              BountyPilot operates a <strong>permanent native Python assessment engine</strong> (HTTP transport, DNS, TLS, route analysis, and WSTG v4.2 vulnerability checks). External tools are optional plugins that enhance assessment depth when present.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-1">
-              {/* Native Engine Tile */}
-              <div className="bg-slate-950/80 p-3 rounded-lg border border-emerald-800/60 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-200">Native Python Core</span>
-                    <span className="text-[10px] font-mono bg-emerald-950 text-emerald-400 border border-emerald-800 px-1.5 py-0.5 rounded font-bold">
-                      PRIMARY
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-slate-400 mt-1">Guarded HTTP, dnspython, cryptography, WSTG analyzers.</p>
-                </div>
-                <div className="text-[10px] font-mono text-emerald-400 mt-2 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> Always Active
-                </div>
-              </div>
-
-              {/* External Adapters */}
-              {adapterStatuses.map((adapter) => (
-                <div
-                  key={adapter.name}
-                  className={`p-3 rounded-lg border flex flex-col justify-between ${
-                    adapter.available
-                      ? 'bg-slate-950/80 border-emerald-800/60'
-                      : 'bg-slate-950/40 border-slate-800/80'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-200">{adapter.display_name}</span>
-                      {adapter.available ? (
-                        <span className="text-[10px] font-mono bg-emerald-950 text-emerald-400 border border-emerald-800 px-1.5 py-0.5 rounded font-bold">
-                          {adapter.version ? `v${adapter.version}` : 'READY'}
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-mono bg-slate-900 text-slate-400 border border-slate-700 px-1.5 py-0.5 rounded">
-                          OPTIONAL
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[10px] text-slate-400 mt-1">
-                      {adapter.available
-                        ? `CLI installed at ${adapter.path || 'PATH'}.`
-                        : 'Not on PATH. Native Python fallback active.'}
-                    </p>
-                  </div>
-                  <div className="text-[10px] font-mono mt-2">
-                    {adapter.available ? (
-                      <span className="text-emerald-400 flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" /> External Engine Ready
-                      </span>
-                    ) : (
-                      <span className="text-slate-500 flex items-center gap-1">
-                        • Native Fallback Active
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
           {/* Live Scan Telemetry Monitor */}
           {scanStatus.is_running || scanStatus.stage !== 'IDLE' ? (
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 space-y-4 shadow-sm">
@@ -780,6 +692,16 @@ export const NewAssessment: React.FC<NewAssessmentProps> = ({
               <li>RFC 1918 subnets gated by explicit lab authorization.</li>
               <li>Automated secret redaction in all evidence logs.</li>
             </ul>
+            <div className="pt-2 border-t border-slate-800 text-[11px]">
+              <button
+                type="button"
+                onClick={() => onNavigate('methodology')}
+                className="text-cyan-400 hover:text-cyan-300 flex items-center justify-between w-full font-mono transition-colors cursor-pointer"
+              >
+                <span>Assessment Engines &amp; Privacy Docs</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>

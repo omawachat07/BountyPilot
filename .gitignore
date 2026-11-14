@@ -37,9 +37,16 @@ coverage.xml
 *.db-shm
 *.db-wal
 *.db-journal
+*.bak
 !tests/fixtures/*.sqlite
 local_lab_test.db
 bountypilot.db
+
+# Pinned binary tools and large external templates (local installations)
+tools/*/*.exe
+tools/*/*.zip
+tools/nuclei-templates/
+
 
 # Logs and trace files
 *.log

@@ -69,6 +69,8 @@ class HttpUpgradeAnalyzer(BaseAnalyzer):
                     remediation="Configure the web server to immediately return a 301 Permanent Redirect to the HTTPS URL.",
                     cwe_id="CWE-319",
                     heuristic_score=5.0,
+                    response_status=http_resp.status_code,
+                    method=http_resp.method,
                 )
             )
 

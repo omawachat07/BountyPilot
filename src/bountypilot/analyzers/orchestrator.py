@@ -6,8 +6,12 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
 
+from bountypilot.analyzers.ai_appsec import AIAppSecAnalyzer
+from bountypilot.analyzers.api_security import ApiSecurityAnalyzer
 from bountypilot.analyzers.auth_config import AuthConfigAnalyzer
+from bountypilot.analyzers.authenticated import AccessControlAnalyzer
 from bountypilot.analyzers.base import BaseAnalyzer, RawFinding
+from bountypilot.analyzers.business_logic import BusinessLogicAnalyzer
 from bountypilot.analyzers.cache import CacheBehaviorAnalyzer
 from bountypilot.analyzers.cookies import CookieSecurityAnalyzer
 from bountypilot.analyzers.cors import CorsPolicyAnalyzer
@@ -15,6 +19,8 @@ from bountypilot.analyzers.directory_listing import DirectoryListingAnalyzer
 from bountypilot.analyzers.disclosure import InformationDisclosureAnalyzer
 from bountypilot.analyzers.forms import HtmlFormAnalyzer
 from bountypilot.analyzers.headers import SecurityHeadersAnalyzer
+from bountypilot.analyzers.injection import InjectionAnalyzer
+from bountypilot.analyzers.input_testing import InputTestingAnalyzer
 from bountypilot.analyzers.methods import HttpMethodsAnalyzer
 from bountypilot.analyzers.mixed_content import MixedContentAnalyzer
 from bountypilot.analyzers.sensitive_files import SensitiveFilesAnalyzer
@@ -85,6 +91,12 @@ class AnalysisOrchestrator:
             InformationDisclosureAnalyzer(),
             DirectoryListingAnalyzer(),
             AuthConfigAnalyzer(),
+            InputTestingAnalyzer(),
+            InjectionAnalyzer(),
+            ApiSecurityAnalyzer(),
+            AccessControlAnalyzer(),
+            BusinessLogicAnalyzer(),
+            AIAppSecAnalyzer(),
             # Safe active checks
             CorsPolicyAnalyzer(client=client, sentinel_origin=sentinel_origin),
             HttpMethodsAnalyzer(client=client),

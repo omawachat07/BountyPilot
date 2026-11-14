@@ -30,6 +30,12 @@ class RawFinding:
     wstg_id: str | None = None
     manual_review_notes: str | None = None
     extra_details: dict[str, object] = field(default_factory=dict)
+    response_status: int | None = None
+    method: str = "GET"
+    headers: dict[str, str] = field(default_factory=dict)
+    headers_snippet: str | None = None
+    cookie_name: str | None = None
+    cookie_category: str | None = None
 
 
 class BaseAnalyzer(ABC):

@@ -108,7 +108,7 @@ def test_full_recon_orchestrator_integration(
     saved_assets = repo.get_discovered_assets(engagement.engagement_id)
     assert len(saved_assets) >= 1
     for asset in saved_assets:
-        assert asset.verification_status == "unverified"
+        assert asset.verification_status.lower() == "unverified"
 
     # Verify Audit Events recorded
     audit_events = repo.get_audit_events(engagement.engagement_id)

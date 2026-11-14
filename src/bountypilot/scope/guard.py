@@ -1,7 +1,10 @@
 """Centralized ScopeGuard boundary enforcing strict target rules and SSRF protections."""
 
+import contextlib
+import fnmatch
 import ipaddress
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from bountypilot.core.exceptions import (
     DNSRebindingError,
@@ -10,6 +13,7 @@ from bountypilot.core.exceptions import (
     ScopeError,
     SSRFProtectionError,
 )
+from bountypilot.core.models import AuthorizationRecord
 from bountypilot.scope.ip_guard import BLOCKED_METADATA_IPS, is_cloud_metadata_hostname
 from bountypilot.scope.normalizer import NormalizedURL, normalize_target_url
 from bountypilot.scope.resolver import DNSResolver, StandardDNSResolver, validate_resolved_addresses
@@ -40,6 +44,10 @@ class ScopeGuard:
         allowed_ports: list[int] | None = None,
         dns_resolver: DNSResolver | None = None,
         additional_hostnames: list[str] | None = None,
+        wildcard_patterns: list[str] | None = None,
+        excluded_patterns: list[str] | None = None,
+        ip_ranges: list[str] | None = None,
+        authorization: AuthorizationRecord | None = None,
     ) -> None:
         self.raw_target = target_url
         self.allow_subdomains = allow_subdomains
@@ -48,6 +56,18 @@ class ScopeGuard:
         self.additional_hostnames = {
             h.strip().lower() for h in (additional_hostnames or []) if h.strip()
         }
+        self.wildcard_patterns = [
+            w.strip().lower() for w in (wildcard_patterns or []) if w.strip()
+        ]
+        self.excluded_patterns = [
+            e.strip().lower() for e in (excluded_patterns or []) if e.strip()
+        ]
+        self.ip_ranges: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+        for r in ip_ranges or []:
+            with contextlib.suppress(ValueError):
+                self.ip_ranges.append(ipaddress.ip_network(r.strip(), strict=False))
+
+        self.authorization = authorization
 
         # Normalize primary target
         self.target = normalize_target_url(target_url)
@@ -70,11 +90,23 @@ class ScopeGuard:
             ip = ipaddress.ip_address(cand)
             if ip in BLOCKED_METADATA_IPS:
                 return False, f"Target IP '{cand}' matches cloud metadata and is forbidden."
+            if self.ip_ranges and any(ip in net for net in self.ip_ranges):
+                return True, f"Target IP '{cand}' matches authorized IP CIDR range."
         except ValueError:
             pass
 
+        # Check explicit exclusions
+        for pattern in self.excluded_patterns:
+            if fnmatch.fnmatch(cand, pattern):
+                return False, f"Hostname '{cand}' matches explicit exclusion pattern '{pattern}'."
+
         if cand == target_host or cand in self.additional_hostnames:
             return True, f"Hostname '{cand}' matches authorized target scope."
+
+        # Check wildcard patterns
+        for w in self.wildcard_patterns:
+            if fnmatch.fnmatch(cand, w):
+                return True, f"Hostname '{cand}' matches authorized wildcard rule '{w}'."
 
         if self.allow_subdomains:
             if cand.endswith("." + target_host) or any(
@@ -105,16 +137,50 @@ class ScopeGuard:
         Evaluate candidate URL against scope rules and resolve/validate destination IP.
 
         Performs:
-        1. URL normalization and scheme validation.
-        2. Hostname boundary check.
-        3. Port boundary check.
-        4. DNS resolution and SSRF address check.
-        5. Destination pinning & DNS rebinding detection.
+        1. Authorization validity (expiration, revocation, testing window).
+        2. URL normalization and scheme validation.
+        3. Excluded patterns check (URL/path/host).
+        4. Hostname boundary check.
+        5. Port boundary check.
+        6. DNS resolution and SSRF address check.
+        7. Destination pinning & DNS rebinding detection.
         """
+        # 1. Authorization validation
+        if self.authorization:
+            now = datetime.now(UTC)
+            if self.authorization.revoked:
+                reason = (
+                    f"Authorization revoked: {self.authorization.revocation_reason or 'Access revoked by operator.'}"
+                )
+                return ScopeDecision(is_allowed=False, reason=reason)
+            if self.authorization.starts_at and now < self.authorization.starts_at:
+                return ScopeDecision(
+                    is_allowed=False,
+                    reason=f"Testing window has not yet begun (starts at {self.authorization.starts_at.isoformat()}).",
+                )
+            if self.authorization.expires_at and now > self.authorization.expires_at:
+                return ScopeDecision(
+                    is_allowed=False,
+                    reason=f"Authorization has expired (expired at {self.authorization.expires_at.isoformat()}).",
+                )
+
         try:
             norm = normalize_target_url(candidate_url)
         except ScopeError as exc:
             return ScopeDecision(is_allowed=False, reason=str(exc))
+
+        # Check explicit path or URL exclusions
+        for pattern in self.excluded_patterns:
+            if (
+                fnmatch.fnmatch(norm.url.lower(), pattern)
+                or fnmatch.fnmatch(norm.path.lower(), pattern)
+                or fnmatch.fnmatch(norm.hostname.lower(), pattern)
+            ):
+                return ScopeDecision(
+                    is_allowed=False,
+                    reason=f"Target URL '{norm.url}' matches explicit exclusion pattern '{pattern}'.",
+                    normalized_url=norm,
+                )
 
         # Check hostname
         host_ok, host_reason = self._is_hostname_in_scope(norm.hostname)

@@ -199,6 +199,38 @@ def generate_pdf_report(data: ReportData) -> bytes:
         )
     )
 
+    t_def = data.engagement.target_definition
+    is_lab = (
+        t_def.environment.lower() == "local-lab"
+        or t_def.hostname.lower() in ("127.0.0.1", "localhost", "::1")
+        or t_def.hostname.startswith("127.")
+    )
+    if is_lab:
+        env_note = (
+            "<b>Environmental Context (Local Lab):</b> Target is operating on a local loopback interface "
+            f"({html.escape(t_def.hostname)}). Unencrypted HTTP communication reflects local host testing rather than "
+            "public Internet transmission exposure. Severity and exploitability have been contextualized accordingly."
+        )
+    else:
+        env_note = (
+            f"<b>Environmental Context (Production):</b> Target is an external endpoint ({html.escape(t_def.hostname)}). "
+            "Transport and configuration weaknesses represent real Internet-facing risk."
+        )
+    story.append(Paragraph(env_note, callout_style))
+    story.append(Spacer(1, 4))
+
+    unique_rc_count = len({f.root_cause_id for f in data.findings if f.root_cause_id})
+    primary_count = sum(1 for f in data.findings if f.is_primary)
+    supporting_count = len(data.findings) - primary_count
+
+    root_cause_summary = (
+        f"<b>Deduplication & Correlation Summary:</b> Identified <b>{len(data.findings)}</b> total technical observation(s) "
+        f"correlated into <b>{unique_rc_count}</b> distinct security root cause(s) "
+        f"({primary_count} primary vulnerability record(s), {supporting_count} correlated supporting observation(s))."
+    )
+    story.append(Paragraph(root_cause_summary, body_style))
+    story.append(Spacer(1, 4))
+
     sev_counts = Counter(f.severity.value for f in data.findings)
     summary_data = [
         ["Severity Level", "Finding Count", "Risk Impact Summary"],
@@ -293,19 +325,25 @@ def generate_pdf_report(data: ReportData) -> bytes:
         for idx, f in enumerate(data.findings, start=1):
             finding_elements = []
             title_esc = html.escape(f.title)
+            role_label = "Primary Vulnerability" if f.is_primary else "Correlated Supporting Observation"
             finding_elements.append(
                 Paragraph(
-                    f"<b>{idx}. [{f.severity.value}] {title_esc}</b> &nbsp;&nbsp;(Score: {f.heuristic_score}/10.0 &bull; {f.status.value})",
+                    f"<b>{idx}. [{f.severity.value}] {title_esc}</b> &nbsp;&nbsp;(Score: {f.heuristic_score}/10.0 &bull; {f.status.value} &bull; <i>{role_label}</i>)",
                     h2_style,
                 )
             )
-            finding_elements.append(
-                Paragraph(
-                    f"<b>Finding ID:</b> {html.escape(f.finding_id)} &nbsp;|&nbsp; <b>Rule:</b> {html.escape(f.rule_id)} &nbsp;|&nbsp; "
-                    f"<b>CWE:</b> {html.escape(f.cwe_id or 'N/A')} &nbsp;|&nbsp; <b>Confidence:</b> {f.confidence.value}",
-                    body_style,
-                )
+            meta_line = (
+                f"<b>Finding ID:</b> {html.escape(f.finding_id)} &nbsp;|&nbsp; <b>Rule:</b> {html.escape(f.rule_id)} &nbsp;|&nbsp; "
+                f"<b>CWE:</b> {html.escape(f.cwe_id or 'N/A')} &nbsp;|&nbsp; <b>Confidence:</b> {f.confidence.value}"
             )
+            if f.root_cause_title:
+                meta_line += f"<br/><b>Root Cause Group:</b> {html.escape(f.root_cause_title)} (<code>{html.escape(f.root_cause_id or '')}</code>)"
+            if f.environmental_context:
+                meta_line += f" &nbsp;|&nbsp; <b>Context:</b> <code>{html.escape(f.environmental_context)}</code>"
+            if f.correlated_finding_ids:
+                meta_line += f"<br/><b>Correlated Finding(s):</b> {html.escape(', '.join(f.correlated_finding_ids))}"
+            finding_elements.append(Paragraph(meta_line, body_style))
+
             finding_elements.append(
                 Paragraph(f"<b>Description:</b> {html.escape(f.description)}", body_style)
             )
@@ -324,17 +362,18 @@ def generate_pdf_report(data: ReportData) -> bytes:
                 Paragraph(f"<b>Reproduction:</b> {html.escape(f.reproduction_steps)}", body_style)
             )
 
-            # Evidence Snippets
+            # Evidence Snippets with response status provenance
             if f.evidence_items:
-                ev_text = "\n".join(
-                    f"[{item.url}]\n{item.snippet}" for item in f.evidence_items[:3]
-                )
-                # Truncate if long
+                ev_lines = []
+                for item in f.evidence_items[:3]:
+                    status_part = f" [HTTP {item.response_status}]" if item.response_status else ""
+                    ev_lines.append(f"[{item.method} {item.url}{status_part}]\n{item.snippet}")
+                ev_text = "\n".join(ev_lines)
                 if len(ev_text) > 800:
                     ev_text = ev_text[:800] + "\n... [TRUNCATED]"
                 ev_html = html.escape(ev_text).replace("\n", "<br/>")
                 finding_elements.append(
-                    Paragraph(f"<b>Sanitized Evidence:</b><br/>{ev_html}", code_block_style)
+                    Paragraph(f"<b>Sanitized Evidence & Provenance:</b><br/>{ev_html}", code_block_style)
                 )
 
             # Remediation

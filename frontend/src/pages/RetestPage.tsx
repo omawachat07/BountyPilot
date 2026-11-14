@@ -72,10 +72,10 @@ export const RetestPage: React.FC<RetestPageProps> = ({
       <div className="pb-4 border-b border-slate-800">
         <h1 className="text-xl sm:text-2xl font-bold text-slate-100 flex items-center gap-2.5">
           <RotateCcw className="w-6 h-6 text-emerald-400" />
-          <span>Fix-and-Retest Engine</span>
+          <span>Retest Findings</span>
         </h1>
         <p className="text-xs text-slate-400 mt-1">
-          Perform targeted safe checks against specific finding endpoints to independently verify deployed developer fixes.
+          Perform targeted safe checks against specific finding endpoints to independently verify whether reported vulnerabilities persist or are resolved.
         </p>
       </div>
 
@@ -88,7 +88,7 @@ export const RetestPage: React.FC<RetestPageProps> = ({
       {/* Retest Selection & Form */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 shadow-sm space-y-5">
         <h2 className="text-xs font-mono uppercase font-bold text-slate-300 tracking-wider">
-          Target Finding Remediation Verification
+          Target Finding Verification
         </h2>
 
         {findings.length === 0 ? (

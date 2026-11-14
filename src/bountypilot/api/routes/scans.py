@@ -28,6 +28,12 @@ _active_scan: LiveScanStatus = LiveScanStatus(is_running=False)
 _cancel_requested = threading.Event()
 
 
+def is_any_scan_running() -> bool:
+    """Return whether a scan is currently running."""
+    with _scan_lock:
+        return _active_scan.is_running
+
+
 def _run_scan_worker(
     engagement_id: str,
     max_depth: int,
@@ -102,9 +108,13 @@ def _run_scan_worker(
                 _active_scan.stage = "CORRELATING"
                 _active_scan.progress_percent = 85
 
+            status_map = {ep.url: ep.status_code for ep in inventory}
             findings = FindingCorrelator.correlate(
                 engagement_id=engagement_id,
                 raw_findings=result.raw_findings,
+                environment=t.environment,
+                target_hostname=t.hostname,
+                endpoint_status_map=status_map,
             )
 
             # Optional Nuclei vulnerability scan augmentation if available

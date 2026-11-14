@@ -186,6 +186,8 @@ class SensitiveFilesAnalyzer(BaseAnalyzer):
                             cwe_id=defn["cwe_id"],
                             owasp_category=defn["owasp_category"],
                             wstg_id=defn["wstg_id"],
+                            response_status=response.status_code,
+                            method=response.method,
                         )
                     )
 
@@ -227,6 +229,8 @@ class SensitiveFilesAnalyzer(BaseAnalyzer):
                             cwe_id=defn["cwe_id"],
                             owasp_category=defn["owasp_category"],
                             wstg_id=defn["wstg_id"],
+                            response_status=resp.status_code,
+                            method=resp.method,
                         )
                     )
             except Exception as exc:

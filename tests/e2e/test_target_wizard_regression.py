@@ -81,8 +81,8 @@ def test_wizard_step_navigation_and_field_preservation(live_server: str):
         assert next_btn.is_disabled()
 
         # Type short engagement name and description
-        eng_name = "OWASP Juice Shop Q4 Review"
-        eng_desc = "Defensive security review of OWASP Juice Shop web app tier in authorized isolated local lab."
+        eng_name = "Acme Corp Bug Bounty Scope"
+        eng_desc = "Authorized bug bounty target scope assessment for Acme Corp web applications and APIs."
         name_input.fill(eng_name)
         desc_input.fill(eng_desc)
 
@@ -228,7 +228,9 @@ def test_wizard_error_banner_never_shows_object_object(live_server: str):
         page.locator("[data-testid='wizard-next-btn']").click()
         page.wait_for_timeout(150)
 
-        # Step 4: Do NOT enable private network / Lab Mode
+        # Step 4: Do NOT enable private network / Lab Mode (uncheck if auto-checked by loopback detection)
+        if page.locator("[data-testid='wizard-private-net-checkbox']").is_checked():
+            page.locator("[data-testid='wizard-private-net-checkbox']").uncheck()
         page.locator("[data-testid='wizard-next-btn']").click()
         page.wait_for_timeout(150)
 
@@ -240,10 +242,10 @@ def test_wizard_error_banner_never_shows_object_object(live_server: str):
 
         # Step 6: Submit -> Server rejects with 422 unpermitted loopback
         page.locator("[data-testid='wizard-submit-btn']").click()
-        page.wait_for_timeout(400)
 
         # Verify error banner is visible and NEVER contains '[object Object]'
         error_banner = page.locator("[data-testid='wizard-error-banner']")
+        error_banner.wait_for(state="visible", timeout=5000)
         assert error_banner.is_visible()
         banner_text = error_banner.inner_text()
         assert "[object Object]" not in banner_text

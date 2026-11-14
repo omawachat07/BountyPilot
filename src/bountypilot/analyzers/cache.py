@@ -38,6 +38,11 @@ class CacheBehaviorAnalyzer(BaseAnalyzer):
         _endpoint: EndpointRecord | None = None,
     ) -> list[RawFinding]:
         findings: list[RawFinding] = []
+
+        # 404/410 responses do not represent sensitive user views
+        if response.status_code in (404, 410):
+            return findings
+
         headers_lower = {k.lower(): v for k, v in response.headers.items()}
         cache_control = headers_lower.get("cache-control", "").lower()
         has_set_cookie = "set-cookie" in headers_lower
@@ -63,7 +68,7 @@ class CacheBehaviorAnalyzer(BaseAnalyzer):
                     severity=Severity.LOW,
                     confidence=Confidence.MEDIUM,
                     affected_url=response.url,
-                    evidence=f"Observed Cache-Control: '{cache_control or 'None'}'. Has Set-Cookie: {has_set_cookie}.",
+                    evidence=f"Observed Cache-Control: '{cache_control or 'None'}' on HTTP {response.status_code}. Has Set-Cookie: {has_set_cookie}.",
                     detection_method="Passive inspection of Cache-Control header on sensitive endpoints.",
                     reproduction_steps=f"Inspect Cache-Control headers on GET {response.url}.",
                     impact="Cached responses on shared computers or proxies may expose sensitive user information.",
@@ -74,6 +79,8 @@ class CacheBehaviorAnalyzer(BaseAnalyzer):
                         "BountyPilot performs unauthenticated assessments in this version. "
                         "Manual review is advised to verify if authenticated sessions emit sensitive user data."
                     ),
+                    response_status=response.status_code,
+                    method=response.method,
                 )
             )
 

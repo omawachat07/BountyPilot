@@ -13,8 +13,7 @@ import { ReportsPage } from './pages/ReportsPage';
 import { ScanHistory } from './pages/ScanHistory';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { MethodologyPage } from './pages/MethodologyPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { FloatingActionMenu } from './components/floating';
+import { AIPage } from './pages/AIPage';
 import { Engagement, Finding } from './types';
 import { api } from './services/api';
 import { BrandLogo } from './components/BrandLogo';
@@ -33,9 +32,10 @@ const getViewFromPath = (): string => {
   if (path === 'retest' || path === 'retesting') return 'retesting';
   if (path === 'reports') return 'reports';
   if (path === 'history') return 'history';
+  if (path === 'ai' || path === 'ai-intelligence') return 'ai';
   if (path === 'diagnostics') return 'diagnostics';
   if (path === 'methodology' || path === 'docs') return 'methodology';
-  if (path === 'settings') return 'settings';
+  if (path === 'settings') return 'dashboard';
   return 'landing';
 };
 
@@ -144,7 +144,7 @@ export const App: React.FC = () => {
               onToggleMobile={() => setMobileNavOpen(!mobileNavOpen)}
             />
 
-            <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 bg-canvas pt-14 md:pt-6">
+            <main className="flex-1 overflow-y-auto p-3.5 sm:p-5 lg:p-6 bg-canvas pt-14 md:pt-4">
               {currentView === 'dashboard' && (
                 <Dashboard
                   engagement={activeEngagement}
@@ -217,6 +217,10 @@ export const App: React.FC = () => {
                 <ScanHistory engagement={activeEngagement} onNavigate={handleNavigate} />
               )}
 
+              {currentView === 'ai' && (
+                <AIPage engagement={activeEngagement} findings={findings} />
+              )}
+
               {currentView === 'diagnostics' && (
                 <DiagnosticsPage />
               )}
@@ -224,14 +228,7 @@ export const App: React.FC = () => {
               {currentView === 'methodology' && (
                 <MethodologyPage />
               )}
-
-              {currentView === 'settings' && (
-                <SettingsPage />
-              )}
             </main>
-
-            {/* Floating Action Menu for Quick Operations */}
-            <FloatingActionMenu onNavigate={handleNavigate} />
           </div>
         </>
       )}

@@ -15,7 +15,7 @@ from bountypilot.recon.base import ExecutionStatus, ToolAdapter, ToolExecutionRe
 
 logger = logging.getLogger(__name__)
 
-# Strict policy excluding destructive, DoS, and invasive templates
+# Strict policy excluding destructive, DoS, brute-force, account-lockout, and OAST templates
 DEFAULT_EXCLUDED_TAGS = (
     "dos",
     "fuzz",
@@ -24,21 +24,30 @@ DEFAULT_EXCLUDED_TAGS = (
     "rce",
     "destructive",
     "takeover",
+    "sqli",
     "sqli-blind-time",
+    "xss-stored",
+    "upload",
+    "default-login",
+    "bruteforce",
+    "oast",
+    "interactsh",
 )
 
-DEFAULT_ALLOWED_SEVERITIES = ("info", "low", "medium", "high", "critical")
+DEFAULT_ALLOWED_SEVERITIES = ("info", "low", "medium", "high")
 
+# Explicit reviewed safe template tags (non-destructive passive checks, zero account-lockout risk)
 DEFAULT_ALLOWED_TAGS = (
-    "cve",
+    "tech",
     "exposure",
+    "disclosure",
     "config",
     "misconfig",
-    "tech",
+    "misconfiguration",
+    "network",
+    "dns",
     "ssl",
-    "default-login",
     "headers",
-    "disclosure",
 )
 
 
@@ -59,7 +68,7 @@ class NucleiAdapter(ToolAdapter):
     Wraps the external ProjectDiscovery 'nuclei' vulnerability scanner binary.
 
     Enforces:
-    - Version detection (tested with Nuclei v3.0.0 - v3.3.x).
+    - Version detection (tested with Nuclei v3.0.0 - v3.11.x+).
     - Non-shell subprocess execution with real-time JSONL stream parsing.
     - Explicit approved-template policy excluding destructive/DoS/fuzzing tags.
     - Mandatory `-no-interactsh` disabling external OAST telemetry.
@@ -71,7 +80,7 @@ class NucleiAdapter(ToolAdapter):
             binary_name="nuclei",
             display_name="ProjectDiscovery Nuclei",
             custom_path=custom_path,
-            supported_versions="v3.0.0 - v3.3.x",
+            supported_versions="v3.0.0 - v3.11.x+",
             version_flag="-version",
             version_regex=r"Nuclei\s+Engine\s+Version:\s*v?([0-9]+\.[0-9]+\.[0-9]+)|nuclei\s+version\s+v?([0-9]+\.[0-9]+\.[0-9]+)",
         )
@@ -112,8 +121,15 @@ class NucleiAdapter(ToolAdapter):
             "5",
         ]
 
-        if active_policy.disable_interactsh:
-            cmd.append("-no-interactsh")
+        # External callbacks and update telemetry are strictly suppressed
+        cmd.append("-no-interactsh")
+        cmd.append("-duc")
+        cmd.append("-no-stdin")
+
+        from pathlib import Path
+        templates_dir = Path("C:/BountyPilot/tools/nuclei-templates")
+        if templates_dir.is_dir():
+            cmd.extend(["-t", str(templates_dir)])
 
         if active_policy.allowed_severities:
             cmd.extend(["-severity", ",".join(active_policy.allowed_severities)])

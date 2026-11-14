@@ -28,6 +28,35 @@ def generate_markdown_report(data: ReportData) -> str:
         "limits, and pre-authorized scope rules."
     )
     lines.append("")
+
+    is_lab = (
+        target.environment.lower() == "local-lab"
+        or target.hostname.lower() in ("127.0.0.1", "localhost", "::1")
+        or target.hostname.startswith("127.")
+    )
+    if is_lab:
+        lines.append(
+            "> **Environmental Context (Local Lab):** Target is operating on a local loopback interface "
+            f"(`{target.hostname}`). Unencrypted HTTP communication reflects local host testing rather than "
+            "public Internet transmission exposure. Severity and exploitability have been contextualized accordingly."
+        )
+    else:
+        lines.append(
+            f"> **Environmental Context (Production):** Target is an external endpoint (`{target.hostname}`). "
+            "Transport and configuration weaknesses represent real Internet-facing risk."
+        )
+    lines.append("")
+
+    unique_rc_count = len({f.root_cause_id for f in data.findings if f.root_cause_id})
+    primary_count = sum(1 for f in data.findings if f.is_primary)
+    supporting_count = len(data.findings) - primary_count
+
+    lines.append(
+        f"**Correlation & Posture Summary:** Identified **{len(data.findings)}** total technical observation(s) "
+        f"correlated into **{unique_rc_count}** unique security root cause(s) "
+        f"({primary_count} primary vulnerability record(s), {supporting_count} correlated supporting observation(s))."
+    )
+    lines.append("")
     lines.append("| Severity | Finding Count |")
     lines.append("| :--- | :--- |")
     for sev in ["Critical", "High", "Medium", "Low", "Informational"]:
@@ -81,10 +110,18 @@ def generate_markdown_report(data: ReportData) -> str:
         lines.append("")
     else:
         for idx, f in enumerate(data.findings, 1):
-            lines.append(f"### 4.{idx} [{f.severity.value}] {f.title}")
+            role_badge = "Primary Vulnerability" if f.is_primary else "Correlated Supporting Observation"
+            lines.append(f"### 4.{idx} [{f.severity.value}] {f.title} ({role_badge})")
             lines.append("")
             lines.append(f"- **Finding ID:** `{f.finding_id}`")
             lines.append(f"- **Rule ID:** `{f.rule_id}`")
+            lines.append(f"- **Role:** *{role_badge}*")
+            if f.root_cause_title:
+                lines.append(f"- **Root Cause Group:** `{f.root_cause_title}` (`{f.root_cause_id}`)")
+            if f.environmental_context:
+                lines.append(f"- **Environmental Context:** `{f.environmental_context}`")
+            if f.correlated_finding_ids:
+                lines.append(f"- **Correlated Finding IDs:** `{', '.join(f.correlated_finding_ids)}`")
             lines.append(f"- **Category:** {f.category}")
             lines.append(f"- **Severity:** **{f.severity.value}**")
             lines.append(f"- **Confidence:** {f.confidence.value}")
@@ -103,10 +140,11 @@ def generate_markdown_report(data: ReportData) -> str:
             lines.append("")
             lines.append(f"**Reproduction Steps (Non-Destructive):**  \n{f.reproduction_steps}")
             lines.append("")
-            lines.append("**Sanitized Evidence:**")
+            lines.append("**Sanitized Evidence & Provenance:**")
             lines.append("```text")
             for ev in f.evidence_items:
-                lines.append(f"[{ev.url}] {ev.snippet}")
+                status_part = f" [HTTP {ev.response_status}]" if ev.response_status else ""
+                lines.append(f"[{ev.method} {ev.url}{status_part}] {ev.snippet}")
             lines.append("```")
             lines.append("")
             lines.append(f"**Remediation Guidance:**  \n{f.remediation}")

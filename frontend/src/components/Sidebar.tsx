@@ -8,24 +8,20 @@ import {
   RotateCcw,
   FileText,
   History,
-  Activity,
   BookOpen,
-  Settings,
   ChevronRight,
-  Shield,
-  Menu,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { Engagement } from '../types';
-import { SelectMenu, SelectOption, Tooltip } from './floating';
 import { BrandLogo } from './BrandLogo';
 
 interface SidebarProps {
   currentView: string;
   onNavigate: (view: string) => void;
-  engagements: Engagement[];
-  selectedEngagementId: string | null;
-  onSelectEngagement: (id: string) => void;
+  engagements?: Engagement[];
+  selectedEngagementId?: string | null;
+  onSelectEngagement?: (id: string) => void;
   mobileOpen?: boolean;
   onToggleMobile?: () => void;
 }
@@ -33,9 +29,6 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   currentView,
   onNavigate,
-  engagements,
-  selectedEngagementId,
-  onSelectEngagement,
   mobileOpen = false,
   onToggleMobile,
 }) => {
@@ -53,7 +46,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'routes', label: 'Route Explorer', icon: Network },
         { id: 'findings', label: 'Findings', icon: AlertTriangle },
-        { id: 'retesting', label: 'Retesting Engine', icon: RotateCcw },
+        { id: 'retesting', label: 'Retest Findings', icon: RotateCcw },
+        { id: 'ai', label: 'AI Intelligence', icon: Sparkles },
       ],
     },
     {
@@ -67,41 +61,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'PLATFORM',
       items: [
         { id: 'methodology', label: 'Methodology & Docs', icon: BookOpen },
-        { id: 'settings', label: 'Settings', icon: Settings },
       ],
     },
   ];
-
-  const formatTargetDate = (dateStr?: string) => {
-    if (!dateStr) return '';
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return '';
-    }
-  };
-
-  const targetOptions: SelectOption[] = engagements.map((eng) => {
-    const formattedDate = formatTargetDate(eng.created_at);
-    const idSnippet = eng.engagement_id ? `#${eng.engagement_id.slice(0, 8)}` : '';
-    const metaParts = [eng.target_definition.normalized_url];
-    if (formattedDate) metaParts.push(formattedDate);
-    if (idSnippet) metaParts.push(idSnippet);
-
-    return {
-      value: eng.engagement_id,
-      label: eng.name,
-      description: metaParts.join(' • '),
-      icon: <Shield className="w-3.5 h-3.5 text-cyan-400" />,
-      badge: eng.is_authorized ? 'AUTHORIZED' : 'UNAUTHORIZED',
-    };
-  });
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-slate-900 border-r border-slate-800">
@@ -115,37 +77,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {onToggleMobile && (
           <button
             onClick={onToggleMobile}
-            className="md:hidden p-1 text-slate-400 hover:text-slate-100 rounded"
+            className="md:hidden p-1 text-slate-400 hover:text-slate-100 rounded cursor-pointer"
             aria-label="Close navigation"
           >
             <X className="w-5 h-5" />
           </button>
-        )}
-      </div>
-
-      {/* Target Scope Selector (Floating UI SelectMenu) */}
-      <div className="p-3.5 border-b border-slate-800 bg-slate-950/40">
-        <div className="flex items-center justify-between mb-1.5">
-          <label className="text-[10px] font-mono uppercase text-slate-400 font-semibold tracking-wider">
-            Selected Assessment
-          </label>
-          <span className="text-[10px] text-cyan-400 font-mono">
-            {engagements.length} {engagements.length === 1 ? 'Target' : 'Targets'}
-          </span>
-        </div>
-
-        {engagements.length === 0 ? (
-          <div className="text-xs text-slate-500 italic py-1.5 px-2 bg-slate-900/50 rounded border border-slate-800/80">
-            No targets configured
-          </div>
-        ) : (
-          <SelectMenu
-            options={targetOptions}
-            value={selectedEngagementId || ''}
-            onChange={(val) => onSelectEngagement(val)}
-            placeholder="Select assessment target..."
-            searchable={engagements.length > 2}
-          />
         )}
       </div>
 
@@ -165,7 +101,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={() => {
                     onNavigate(item.id);
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                     isActive
                       ? 'bg-slate-800 text-cyan-400 border border-slate-700/90 font-semibold shadow-sm'
                       : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/40'
@@ -189,7 +125,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <BrandLogo size="mark-only" />
           <span>v2.0.0</span>
         </div>
-        <span className="text-cyan-400 font-semibold text-[10px] bg-cyan-950/60 border border-cyan-800/60 px-1.5 py-0.5 rounded">OPEN SOURCE</span>
+        <span className="text-cyan-400 font-semibold text-[10px] bg-cyan-950/60 border border-cyan-800/60 px-1.5 py-0.5 rounded">
+          OPEN SOURCE
+        </span>
       </div>
     </div>
   );
@@ -197,7 +135,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-64 shrink-0 h-[calc(100vh-4rem)]">
+      <aside className="hidden md:flex w-60 shrink-0 h-[calc(100vh-4rem)]">
         {sidebarContent}
       </aside>
 
@@ -208,7 +146,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity"
             onClick={onToggleMobile}
           />
-          <div className="relative w-72 max-w-[85vw] h-full shadow-2xl z-10 animate-in slide-in-from-left duration-200">
+          <div className="relative w-64 max-w-[85vw] h-full shadow-2xl z-10 animate-in slide-in-from-left duration-200">
             {sidebarContent}
           </div>
         </div>

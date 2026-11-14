@@ -17,9 +17,11 @@ class Confidence(StrEnum):
     """Confidence level of the recorded finding."""
 
     CONFIRMED = "Confirmed"
+    LIKELY = "Likely"
     HIGH = "High"
     MEDIUM = "Medium"
     LOW = "Low"
+    INFORMATIONAL = "Informational"
     MANUAL_VERIFICATION = "Needs Manual Verification"
 
 

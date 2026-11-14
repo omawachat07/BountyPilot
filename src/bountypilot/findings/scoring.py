@@ -16,9 +16,11 @@ BASE_SEVERITY_WEIGHTS: dict[Severity, float] = {
 
 CONFIDENCE_MULTIPLIERS: dict[Confidence, float] = {
     Confidence.CONFIRMED: 1.0,
+    Confidence.LIKELY: 0.90,
     Confidence.HIGH: 0.95,
     Confidence.MEDIUM: 0.85,
     Confidence.LOW: 0.70,
+    Confidence.INFORMATIONAL: 0.50,
     Confidence.MANUAL_VERIFICATION: 0.80,
 }
 

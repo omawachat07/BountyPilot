@@ -40,12 +40,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkbench }) =
       a: 'Yes. BountyPilot is strictly a defensive, non-destructive platform. It only performs safe inspection requests using GET, HEAD, and OPTIONS verbs. It never executes automated SQL injection, memory corruption, denial-of-service, or brute-force exploits.',
     },
     {
-      q: 'How does the Fix-and-Retest Engine work?',
-      a: 'When an engineer applies a remediation (e.g. enabling a Content-Security-Policy or setting cookie security flags), you can initiate a targeted retest for that specific finding. BountyPilot dispatches a single guarded request, re-evaluates the vulnerability rule, compares new evidence against historical baseline, and automatically updates the status to Resolved or Persists.',
+      q: 'How does Finding Retesting work?',
+      a: 'When a remediation is applied (e.g. enabling a Content-Security-Policy or setting cookie security flags), you can initiate a targeted retest for that specific finding. BountyPilot dispatches a single guarded request, re-evaluates the vulnerability rule, compares new evidence against historical baseline, and automatically updates the status to Resolved or Persists.',
     },
     {
-      q: 'Can I test OWASP Juice Shop or local lab containers?',
-      a: 'Yes. BountyPilot features an explicit "Private / Lab Mode" toggle that safely enables testing against local loopback containers (such as OWASP Juice Shop on http://localhost:3000) while maintaining strict isolation against all other internal corporate subnets (10.x.x.x, 192.168.x.x).',
+      q: 'Can I test local development containers or security labs?',
+      a: 'Yes. BountyPilot features an explicit "Private / Lab Mode" toggle that safely enables testing against local loopback containers (such as local web containers on http://localhost:8080) while maintaining strict isolation against all other internal corporate subnets (10.x.x.x, 192.168.x.x).',
     },
     {
       q: 'What report formats are supported for client and executive delivery?',
@@ -64,7 +64,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkbench }) =
           <a href="#how-it-works" className="hover:text-cyan-400 transition-colors">How It Works</a>
           <a href="#scope-guard" className="hover:text-cyan-400 transition-colors">Scope & Safety</a>
           <a href="#retest" className="hover:text-cyan-400 transition-colors">Fix & Retest</a>
-          <a href="#juice-shop" className="hover:text-cyan-400 transition-colors">Juice Shop Lab</a>
+          <a href="#target-flexibility" className="hover:text-cyan-400 transition-colors">Target Scope</a>
           <a href="#faq" className="hover:text-cyan-400 transition-colors">FAQ</a>
         </nav>
 
@@ -99,7 +99,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkbench }) =
           </h1>
 
           <p className="text-base sm:text-lg text-slate-300 max-w-3xl mx-auto font-normal leading-relaxed mb-10">
-            BountyPilot is the purpose-built web application security testing workbench for AppSec teams, security engineers, and authorized ethical hackers. Precision endpoint discovery, automated rule checks, and verifiable fix-and-retest workflows.
+            BountyPilot is the purpose-built web application security testing workbench for bug bounty hunters and authorized security researchers. Precision endpoint discovery, automated rule checks, and verifiable finding retest workflows.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -238,7 +238,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkbench }) =
             <div className="w-10 h-10 rounded-lg bg-emerald-950/60 border border-emerald-800/60 flex items-center justify-center text-emerald-400 mb-4">
               <RotateCcw className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-semibold text-slate-100 mb-2">Fix-and-Retest Engine</h3>
+            <h3 className="text-base font-semibold text-slate-100 mb-2">Targeted Retest Engine</h3>
             <p className="text-xs text-slate-400 leading-relaxed mb-4">
               One-click re-evaluation of resolved vulnerabilities. Captures targeted request/response diffs, verifies fix efficacy, and records immutable auditor sign-off timestamps.
             </p>
@@ -373,17 +373,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkbench }) =
               </div>
 
               <h3 className="text-base font-bold text-slate-100">
-                Local Training Fixtures (e.g. OWASP Juice Shop)
+                Local Testing Fixtures & Security Labs
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Security students and researchers can evaluate local Docker containers or testbeds (Juice Shop, DVWA, WebGoat) using the dedicated Local Security Lab profile with explicit private loopback permissions.
+                Security engineers and researchers can evaluate local Docker containers or testbeds (DVWA, WebGoat, Juice Shop, local staging containers) using the dedicated Local Security Lab profile with explicit private loopback permissions.
               </p>
 
               <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 font-mono text-[11px] text-slate-300 space-y-1">
-                <div>&bull; <strong>Target URL:</strong> <code className="text-emerald-400">http://127.0.0.1:3000</code></div>
+                <div>&bull; <strong>Target URL:</strong> <code className="text-emerald-400">http://127.0.0.1:8080</code></div>
                 <div>&bull; <strong>Private Network Exception:</strong> <span className="text-emerald-400 font-bold">Enabled</span> (Loopback permitted)</div>
                 <div>&bull; <strong>Allowed Ports:</strong> <code className="text-emerald-400">3000, 8080, 18080</code></div>
-                <div>&bull; <strong>Docker Runner:</strong> <code className="text-slate-400">docker run --rm -p 3000:3000 bkimminich/juice-shop</code></div>
+                <div>&bull; <strong>Environment Mode:</strong> <span className="text-cyan-400 font-bold">local-lab</span></div>
                 <div>&bull; <strong>Profiles:</strong> Local Security Lab, Fast Fixture Crawl, Immediate Retest</div>
               </div>
             </div>

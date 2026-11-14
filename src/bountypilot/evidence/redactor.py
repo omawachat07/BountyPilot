@@ -19,7 +19,7 @@ SENSITIVE_HEADER_KEYS = {
 _BEARER_PATTERN = re.compile(r"(?i)\bBearer\s+[a-zA-Z0-9_\-\.]{12,}")
 _JWT_PATTERN = re.compile(r"\beyJ[a-zA-Z0-9_\-]{8,}\.eyJ[a-zA-Z0-9_\-]{8,}\.[a-zA-Z0-9_\-]{8,}\b")
 _API_KEY_PATTERN = re.compile(
-    r"(?i)\b(?:api[_-]?key|secret|password|passwd|auth[_-]?token)\s*[:=]\s*['\"]?[a-zA-Z0-9_\-]{8,}['\"]?"
+    r"(?i)[\"']?(?:api[_-]?key|secret|password|passwd|auth[_-]?token)[\"']?\s*[:=]\s*['\"]?[^\s'\",;&]{6,}['\"]?"
 )
 _WINDOWS_PATH_PATTERN = re.compile(r"\b[A-Za-z]:\\(?:[A-Za-z0-9_\.\- ]+\\)+[A-Za-z0-9_\.\- ]*")
 _UNIX_PATH_PATTERN = re.compile(r"/(?:home|etc|var|usr|Users|opt)/[a-zA-Z0-9_\.\-/]+")

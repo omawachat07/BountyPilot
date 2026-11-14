@@ -172,7 +172,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
   const [showWizardModal, setShowWizardModal] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
   const [authorizingEng, setAuthorizingEng] = useState<Engagement | null>(null);
-  const [analystName, setAnalystName] = useState('Security Analyst');
+  const [analystName, setAnalystName] = useState('Operator');
   const [authBasis, setAuthBasis] = useState('Owner Consent');
   const [authConfirmed, setAuthConfirmed] = useState(false);
   const [deleteConfirmEng, setDeleteConfirmEng] = useState<Engagement | null>(null);
@@ -244,7 +244,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
     allow_subdomains: false,
     allow_private_network: false,
     custom_ports: '',
-    analyst_name: 'Security Analyst',
+    analyst_name: 'Operator',
     authorization_basis: 'Owner Consent',
     permitted_methods: ['passive_recon', 'active_web', 'api_probing'],
     auth_declaration: false,
@@ -261,7 +261,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
       allow_subdomains: false,
       allow_private_network: false,
       custom_ports: '',
-      analyst_name: 'Security Analyst',
+      analyst_name: 'Operator',
       authorization_basis: 'Owner Consent',
       permitted_methods: ['passive_recon', 'active_web', 'api_probing'],
       auth_declaration: false,
@@ -353,7 +353,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
         ['passive_recon', 'active_web', 'api_probing']
       );
       setAuthorizingEng(null);
-      setAnalystName('Security Analyst');
+      setAnalystName('Operator');
       setAuthConfirmed(false);
       onRefresh();
     } catch (err: unknown) {
@@ -641,7 +641,7 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
 
                     {eng.authorization && (
                       <span className="text-[10px] font-mono text-slate-400">
-                        Signed: {eng.authorization.analyst_name}
+                        Authorized by: {eng.authorization.analyst_name}
                       </span>
                     )}
                   </div>
@@ -862,10 +862,18 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
                           nextPorts = String(parsed.port);
                         }
                       }
+                      let nextEnv = prev.environment;
+                      let nextAllowPrivate = prev.allow_private_network;
+                      if (parsed.isValid && parsed.isLoopback && prev.environment === 'production') {
+                        nextEnv = 'local-lab';
+                        nextAllowPrivate = true;
+                      }
                       return {
                         ...prev,
                         raw_target: val,
                         custom_ports: nextPorts,
+                        environment: nextEnv,
+                        allow_private_network: nextAllowPrivate,
                       };
                     });
                   }}
@@ -1062,14 +1070,14 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Authorizing Analyst Name <span className="text-rose-400">*</span>
+                  Authorizing Operator Name <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
                   data-testid="wizard-analyst-input"
                   value={formData.analyst_name}
                   onChange={(e) => setFormData({ ...formData, analyst_name: e.target.value })}
-                  placeholder="e.g. Lead AppSec Auditor or your username"
+                  placeholder="e.g. Local Operator or Bug Hunter handle"
                   className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
                 />
               </div>
@@ -1266,13 +1274,13 @@ export const TargetsScope: React.FC<TargetsScopeProps> = ({
         <div className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-slate-200 mb-1">
-              Analyst Name <span className="text-rose-400">*</span>
+              Operator Name <span className="text-rose-400">*</span>
             </label>
             <input
               type="text"
               value={analystName}
               onChange={(e) => setAnalystName(e.target.value)}
-              placeholder="e.g. Lead AppSec Auditor or analyst username"
+              placeholder="e.g. Local Operator or Bug Hunter handle"
               className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
               autoFocus
             />

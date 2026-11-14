@@ -49,12 +49,20 @@ class TargetDefinitionResponse(BaseModel):
     allow_private_network: bool
     allowed_ports: list[int]
     additional_hostnames: list[str] = Field(default_factory=list)
+    wildcard_patterns: list[str] = Field(default_factory=list)
+    excluded_patterns: list[str] = Field(default_factory=list)
+    ip_ranges: list[str] = Field(default_factory=list)
     environment: str = "production"
+    archived: bool = False
 
 
 class TargetCreate(BaseModel):
     """Create a new assessment engagement and target."""
 
+    program_id: str | None = Field(
+        default=None,
+        description="Optional parent bug bounty program ID.",
+    )
     name: str = Field(
         ...,
         min_length=2,
@@ -82,6 +90,18 @@ class TargetCreate(BaseModel):
     additional_hostnames: list[str] = Field(
         default_factory=list,
         description="Additional authorized hostnames or subdomains in scope",
+    )
+    wildcard_patterns: list[str] = Field(
+        default_factory=list,
+        description="Wildcard hostname patterns, e.g. '*.example.com'",
+    )
+    excluded_patterns: list[str] = Field(
+        default_factory=list,
+        description="Explicitly excluded hosts, URLs, or path patterns",
+    )
+    ip_ranges: list[str] = Field(
+        default_factory=list,
+        description="Authorized IP CIDR blocks, e.g. '192.0.2.0/24'",
     )
     environment: str = Field(
         default="production",
@@ -132,10 +152,12 @@ class TargetResponse(BaseModel):
     """Full engagement response."""
 
     engagement_id: str
+    program_id: str | None = None
     name: str
     description: str
     created_at: datetime
     status: str
     is_authorized: bool
+    archived: bool = False
     target_definition: TargetDefinitionResponse
     authorization: AuthorizationRecordResponse | None = None

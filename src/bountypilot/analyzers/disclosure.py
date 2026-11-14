@@ -69,6 +69,8 @@ class InformationDisclosureAnalyzer(BaseAnalyzer):
                     remediation="Configure the web server or application framework to suppress or generalize version banners.",
                     cwe_id="CWE-200",
                     heuristic_score=1.5,
+                    response_status=response.status_code,
+                    method=response.method,
                 )
             )
         elif disclosed:
@@ -91,6 +93,8 @@ class InformationDisclosureAnalyzer(BaseAnalyzer):
                     remediation="Remove or sanitize 'Server' and 'X-Powered-By' headers in server configuration.",
                     cwe_id="CWE-200",
                     heuristic_score=1.0,
+                    response_status=response.status_code,
+                    method=response.method,
                 )
             )
 

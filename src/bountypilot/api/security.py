@@ -58,10 +58,11 @@ def get_current_analyst(
     x_session_token: Annotated[str | None, Header(alias="X-Session-Token")] = None,
 ) -> UserResponse:
     """
-    Authenticate and extract the current analyst session.
+    Retrieve current operator session context.
 
-    In production mode, valid session authentication is strictly required.
-    In development mode, falls back to default local analyst for convenience.
+    In local single-user mode (default), user login and account creation are not required.
+    All operations proceed under the local operator session context while strictly preserving
+    ScopeGuard boundary checks, target authorizations, and audit trails.
     """
     token = None
     if authorization:
@@ -76,7 +77,7 @@ def get_current_analyst(
     if token and token in ACTIVE_SESSIONS:
         return ACTIVE_SESSIONS[token]
 
-    # In production, unauthenticated requests are strictly rejected
+    # In production mode (explicit public deployment flag), require authentication token
     is_prod = os.getenv("BOUNTYPILOT_ENV", "development").lower() == "production"
     if is_prod:
         raise HTTPException(
@@ -85,11 +86,11 @@ def get_current_analyst(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Development mode fallback session
+    # Local single-user mode: seamless local operator identity without login friction
     return UserResponse(
-        username="SecAnalyst",
-        role="Lead Application Security Analyst",
-        token="bp_local_dev_token",
+        username="Operator",
+        role="Local Operator",
+        token="bp_local_session",
         authenticated=True,
     )
 

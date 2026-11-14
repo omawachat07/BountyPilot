@@ -32,6 +32,9 @@ class HttpMethodsAnalyzer(BaseAnalyzer):
     ) -> list[RawFinding]:
         findings: list[RawFinding] = []
 
+        if response.status_code in (404, 410):
+            return findings
+
         # Check if the initial response already contained an Allow header
         allow_header = response.headers.get("allow") or response.headers.get("Allow")
 
@@ -73,6 +76,8 @@ class HttpMethodsAnalyzer(BaseAnalyzer):
                     cwe_id="CWE-200",
                     heuristic_score=5.5,
                     manual_review_notes="BountyPilot observes advertised methods and does not send prohibited TRACE requests.",
+                    response_status=response.status_code,
+                    method=response.method,
                 )
             )
 
@@ -100,6 +105,8 @@ class HttpMethodsAnalyzer(BaseAnalyzer):
                     cwe_id="CWE-650",
                     heuristic_score=3.0,
                     manual_review_notes="BountyPilot does not issue PUT or DELETE requests to test functionality.",
+                    response_status=response.status_code,
+                    method=response.method,
                 )
             )
 

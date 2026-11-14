@@ -12,9 +12,9 @@ class GuardedResponse:
     method: str
     headers: dict[str, str]
     text: str
-    content_type: str
-    byte_size: int
-    response_time_ms: float
+    content_type: str = ""
+    byte_size: int = 0
+    response_time_ms: float = 0.0
     content: bytes = b""
     history: list[str] = field(default_factory=list)
     redirect_target: str | None = None

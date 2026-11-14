@@ -23,15 +23,17 @@ from scripts.juice_shop_lab import CONFIG_STATE, start_juice_shop_server
 
 @pytest.fixture(scope="module")
 def juice_shop_instance():
-    """Start the Juice Shop server instance for the test module."""
-    CONFIG_STATE["fix_csp"] = False
-    CONFIG_STATE["fix_xfo"] = False
-    CONFIG_STATE["fix_cookie_secure"] = False
-    CONFIG_STATE["fix_cors"] = False
-    server = start_juice_shop_server()
-    time.sleep(0.5)
+    """Ensure Juice Shop server is active with initial clean baseline."""
+    server = None
+    try:
+        httpx.get("http://127.0.0.1:3000/lab/reset-fix")
+    except Exception:
+        server = start_juice_shop_server()
+        time.sleep(0.5)
+        httpx.get("http://127.0.0.1:3000/lab/reset-fix")
     yield "http://127.0.0.1:3000"
-    server.shutdown()
+    if server:
+        server.shutdown()
 
 
 def test_complete_juiceshop_workflow(juice_shop_instance: str, tmp_path: object):

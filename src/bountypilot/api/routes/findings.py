@@ -25,6 +25,9 @@ def _to_finding_response(f: Finding) -> FindingResponse:
             url=e.url,
             snippet=e.snippet,
             recorded_at=e.recorded_at,
+            response_status=e.response_status,
+            method=e.method,
+            headers_snippet=e.headers_snippet,
         )
         for e in f.evidence_items
     ]
@@ -50,6 +53,13 @@ def _to_finding_response(f: Finding) -> FindingResponse:
         last_observed=f.last_observed,
         manual_review_notes=f.manual_review_notes,
         status_notes=f.status_notes,
+        owasp_category=f.owasp_category,
+        wstg_id=f.wstg_id,
+        root_cause_id=f.root_cause_id,
+        root_cause_title=f.root_cause_title,
+        is_primary=f.is_primary,
+        correlated_finding_ids=f.correlated_finding_ids,
+        environmental_context=f.environmental_context,
     )
 
 

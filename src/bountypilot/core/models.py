@@ -18,6 +18,45 @@ def generate_uuid() -> str:
     return str(uuid.uuid4())
 
 
+def classify_target_environment(target: str, current_env: str | None = None) -> str:
+    """Classify target environment, ensuring loopback targets are never misclassified as production."""
+    import urllib.parse
+    cleaned_target = target.strip().lower()
+    if "://" in cleaned_target:
+        try:
+            parsed = urllib.parse.urlsplit(cleaned_target)
+            hostname = parsed.hostname or cleaned_target
+        except Exception:
+            hostname = cleaned_target
+    else:
+        hostname = cleaned_target.split(":")[0].split("/")[0]
+
+    is_loopback = hostname in ("localhost", "127.0.0.1", "::1") or hostname.startswith("127.")
+
+    if is_loopback:
+        return "local-lab"
+
+    if current_env:
+        cleaned = current_env.strip().lower()
+        if cleaned in ("production", "staging", "development", "local-lab"):
+            return cleaned
+
+    return "production"
+
+
+class Program(BaseModel):
+    """Bug bounty or security assessment program."""
+
+    program_id: str = Field(default_factory=generate_uuid)
+    name: str
+    description: str = ""
+    platform: str = "HackerOne"
+    policy_url: str | None = None
+    contact_email: str | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+    owner_id: str = "default_analyst"
+
+
 class TargetDefinition(BaseModel):
     """Normalized target scope definition."""
 
@@ -31,7 +70,11 @@ class TargetDefinition(BaseModel):
     allow_private_network: bool = False
     allowed_ports: list[int] = Field(default_factory=list)
     additional_hostnames: list[str] = Field(default_factory=list)
+    wildcard_patterns: list[str] = Field(default_factory=list)
+    excluded_patterns: list[str] = Field(default_factory=list)
+    ip_ranges: list[str] = Field(default_factory=list)
     environment: str = Field(default="production")
+    archived: bool = False
 
 
 class AuthorizationRecord(BaseModel):
@@ -54,6 +97,9 @@ class AuthorizationRecord(BaseModel):
     )
     starts_at: datetime | None = None
     expires_at: datetime | None = None
+    revoked: bool = False
+    revoked_at: datetime | None = None
+    revocation_reason: str | None = None
 
 
 class AuditEvent(BaseModel):

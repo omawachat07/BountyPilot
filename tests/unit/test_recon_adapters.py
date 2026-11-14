@@ -39,7 +39,7 @@ def test_adapters_report_missing_when_not_installed() -> None:
     ]
 
     for adapter in adapters:
-        with patch("shutil.which", return_value=None):
+        with patch.object(adapter, "get_executable_path", return_value=None):
             status = adapter.check_availability()
             assert status.available is False
             assert "not found" in status.reason
@@ -201,3 +201,61 @@ def test_adapter_cancellation_handling() -> None:
         res = adapter.run("example.com", cancel_event=cancel_evt)
         assert res.status == ExecutionStatus.CANCELLED
         mock_proc.terminate.assert_called_once()
+
+
+def test_subfinder_source_controls_and_ct_only() -> None:
+    """Verify subfinder adapter respects source controls to prevent leaking targets to all 3rd parties."""
+    adapter = SubfinderAdapter(custom_path="/usr/bin/subfinder")
+    mock_proc = _create_mock_popen(stdout_text="", returncode=0)
+
+    # 1. Test ct_only mode
+    with (
+        patch("shutil.which", return_value="/usr/bin/subfinder"),
+        patch("subprocess.Popen", return_value=mock_proc) as mock_popen,
+    ):
+        adapter.run("confidential-target.com", passive_source_mode="ct_only")
+        called_cmd = mock_popen.call_args[0][0]
+        assert "-s" in called_cmd
+        assert "crtsh" in called_cmd
+        assert "-all" not in called_cmd
+
+    # 2. Test explicit sources and exclude_sources
+    mock_proc2 = _create_mock_popen(stdout_text="", returncode=0)
+    with (
+        patch("shutil.which", return_value="/usr/bin/subfinder"),
+        patch("subprocess.Popen", return_value=mock_proc2) as mock_popen2,
+    ):
+        adapter.run("target.com", sources=["crtsh", "certspotter"], exclude_sources=["alienvault"])
+        called_cmd2 = mock_popen2.call_args[0][0]
+        assert "-s" in called_cmd2
+        assert "crtsh,certspotter" in called_cmd2
+        assert "-es" in called_cmd2
+        assert "alienvault" in called_cmd2
+
+
+def test_nuclei_strict_oast_suppression_and_lockout_exclusion() -> None:
+    """Verify nuclei adapter enforces mandatory OAST suppression and default-login lockout exclusion."""
+    from bountypilot.recon.adapters.nuclei import DEFAULT_ALLOWED_TAGS, DEFAULT_EXCLUDED_TAGS
+
+    # default-login must never be in allowed tags to prevent target account lockouts
+    assert "default-login" not in DEFAULT_ALLOWED_TAGS
+    assert "default-login" in DEFAULT_EXCLUDED_TAGS
+
+    # OAST / interactsh tags must be explicitly excluded
+    assert "oast" in DEFAULT_EXCLUDED_TAGS
+    assert "interactsh" in DEFAULT_EXCLUDED_TAGS
+
+    # Run execution must append -no-interactsh and -duc
+    adapter = NucleiAdapter(custom_path="/usr/bin/nuclei")
+    mock_proc = _create_mock_popen(stdout_text="", returncode=0)
+
+    with (
+        patch("shutil.which", return_value="/usr/bin/nuclei"),
+        patch("subprocess.Popen", return_value=mock_proc) as mock_popen,
+    ):
+        adapter.run("https://target.local")
+        cmd = mock_popen.call_args[0][0]
+        assert "-no-interactsh" in cmd
+        assert "-duc" in cmd
+        assert "-exclude-tags" in cmd
+

@@ -10,9 +10,13 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from bountypilot.api.routes import (
+    ai,
     auth,
+    dashboard,
     diagnostics,
     findings,
+    interop,
+    programs,
     recon,
     reports,
     retest,
@@ -20,6 +24,7 @@ from bountypilot.api.routes import (
     scans,
     settings,
     targets,
+    tools,
 )
 from bountypilot.core.config import get_app_config
 
@@ -111,7 +116,11 @@ def create_app() -> FastAPI:
     # Include API Routers under /api
     api_routers = [
         auth.router,
+        programs.router,
         targets.router,
+        dashboard.router,
+        tools.router,
+        ai.router,
         scans.router,
         recon.router,
         routes.router,
@@ -120,6 +129,7 @@ def create_app() -> FastAPI:
         reports.router,
         diagnostics.router,
         settings.router,
+        interop.router,
     ]
 
     for r in api_routers:

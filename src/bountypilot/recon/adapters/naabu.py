@@ -20,7 +20,7 @@ class NaabuAdapter(ToolAdapter):
     Wraps the external ProjectDiscovery 'naabu' port scanner binary.
 
     Enforces:
-    - Tested compatibility with Naabu v2.1.0 - v2.3.x.
+    - Tested compatibility with Naabu v2.1.0 - v2.7.x+.
     - Mandatory TCP CONNECT mode (-s c): non-root, unprivileged, and safe.
     - Strict port budget (max 100 ports).
     - Requires explicitly authorized ports; never expands to unconstrained scans.
@@ -32,7 +32,7 @@ class NaabuAdapter(ToolAdapter):
             binary_name="naabu",
             display_name="ProjectDiscovery Naabu",
             custom_path=custom_path,
-            supported_versions="v2.1.0 - v2.3.x",
+            supported_versions="v2.1.0 - v2.7.x+",
             version_flag="-version",
             version_regex=r"naabu\s+version\s+v?([0-9]+\.[0-9]+\.[0-9]+)|Current\s+Version:\s*v?([0-9]+\.[0-9]+\.[0-9]+)",
         )

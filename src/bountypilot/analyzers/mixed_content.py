@@ -68,6 +68,8 @@ class MixedContentAnalyzer(BaseAnalyzer):
                 cwe_id="CWE-311",
                 heuristic_score=5.0 if severity == Severity.MEDIUM else 3.5,
                 extra_details={"insecure_urls": unique_insecure},
+                response_status=response.status_code,
+                method=response.method,
             )
         )
 

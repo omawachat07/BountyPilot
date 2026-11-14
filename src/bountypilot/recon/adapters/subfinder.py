@@ -21,8 +21,12 @@ class SubfinderAdapter(ToolAdapter):
     Wraps the external ProjectDiscovery 'subfinder' CLI tool.
 
     Enforces:
-    - Tested compatibility with Subfinder v2.6.0 - v2.7.x.
+    - Tested compatibility with Subfinder v2.6.0 - v2.17.x+.
     - Strictly PASSIVE discovery; never issues active DNS brute-force queries.
+    - OPERATIONAL PRIVACY: Passive enumeration queries external third-party OSINT
+      providers (e.g. AlienVault, Shodan, crt.sh), sending target domain names over
+      public Internet APIs. Source controls (sources / exclude_sources / ct_only)
+      are supported to restrict data transmission on confidential targets.
     - Extracts source provenance for each discovered asset.
     - Marks all discovered assets as UNVERIFIED.
     - Evaluates in-scope vs out-of-scope using ScopeGuard.
@@ -33,7 +37,7 @@ class SubfinderAdapter(ToolAdapter):
             binary_name="subfinder",
             display_name="ProjectDiscovery Subfinder",
             custom_path=custom_path,
-            supported_versions="v2.6.0 - v2.7.x",
+            supported_versions="v2.6.0 - v2.17.x+",
             version_flag="-version",
             version_regex=r"subfinder\s+version\s+v?([0-9]+\.[0-9]+\.[0-9]+)|Current\s+Version:\s*v?([0-9]+\.[0-9]+\.[0-9]+)",
         )
@@ -46,10 +50,18 @@ class SubfinderAdapter(ToolAdapter):
         timeout: float = 60.0,
         cancel_event: threading.Event | None = None,
         provider_config: str | None = None,
+        sources: list[str] | None = None,
+        exclude_sources: list[str] | None = None,
+        passive_source_mode: str = "all",
         **_kwargs: Any,
     ) -> ToolExecutionResult:
         """
         Execute passive subdomain enumeration against authorized apex domain.
+
+        Security Note: Subfinder queries third-party public OSINT providers.
+        To avoid broadcasting confidential target domains to third parties,
+        set passive_source_mode="ct_only" (queries crt.sh only) or use the
+        Native Python Engine.
         """
         status_info = self.check_availability()
         if not status_info.available or not status_info.path:
@@ -66,8 +78,17 @@ class SubfinderAdapter(ToolAdapter):
             target,
             "-silent",
             "-json",
-            "-all",
         ]
+
+        if passive_source_mode == "ct_only":
+            cmd.extend(["-s", "crtsh"])
+        elif sources:
+            cmd.extend(["-s", ",".join(sources)])
+        else:
+            cmd.append("-all")
+
+        if exclude_sources:
+            cmd.extend(["-es", ",".join(exclude_sources)])
 
         if provider_config:
             cmd.extend(["-pc", provider_config])

@@ -300,6 +300,117 @@ RULE_SECURITY_MAPPINGS: dict[str, dict[str, str]] = {
         "wstg": "WSTG-CRYP-01",
         "cwe": "CWE-319",
     },
+    # Input Validation & URL Manipulation (WSTG-INPV)
+    "INPUT_PATH_TRAVERSAL_INDICATOR": {
+        "owasp": "A01:2021-Broken Access Control",
+        "wstg": "WSTG-INPV-12",
+        "cwe": "CWE-22",
+    },
+    "INPUT_PRIVILEGED_PARAMETER_EXPOSED": {
+        "owasp": "A01:2021-Broken Access Control",
+        "wstg": "WSTG-ATHZ-02",
+        "cwe": "CWE-639",
+    },
+    "INPUT_UNHANDLED_EXCEPTION_ON_REQUEST": {
+        "owasp": "A05:2021-Security Misconfiguration",
+        "wstg": "WSTG-ERRH-01",
+        "cwe": "CWE-209",
+    },
+    # Injection Indicators (WSTG-INPV)
+    "INJ_SQL_ERROR_INDICATOR": {
+        "owasp": "A03:2021-Injection",
+        "wstg": "WSTG-INPV-05",
+        "cwe": "CWE-89",
+    },
+    "INJ_COMMAND_ERROR_INDICATOR": {
+        "owasp": "A03:2021-Injection",
+        "wstg": "WSTG-INPV-12",
+        "cwe": "CWE-78",
+    },
+    "INJ_REFLECTED_XSS_INDICATOR": {
+        "owasp": "A03:2021-Injection",
+        "wstg": "WSTG-INPV-01",
+        "cwe": "CWE-79",
+    },
+    "INJ_SSRF_PARAMETER_INDICATOR": {
+        "owasp": "A10:2021-Server-Side Request Forgery (SSRF)",
+        "wstg": "WSTG-INPV-19",
+        "cwe": "CWE-918",
+    },
+    # API Security (WSTG-APIT, WSTG-INFO)
+    "API_OPENAPI_SPEC_EXPOSED": {
+        "owasp": "A05:2021-Security Misconfiguration",
+        "wstg": "WSTG-INFO-08",
+        "cwe": "CWE-200",
+    },
+    "API_GRAPHQL_ENDPOINT_IDENTIFIED": {
+        "owasp": "A05:2021-Security Misconfiguration",
+        "wstg": "WSTG-APIT-01",
+        "cwe": "CWE-16",
+    },
+    "API_UNAUTHENTICATED_SENSITIVE_ROUTE": {
+        "owasp": "A01:2021-Broken Access Control",
+        "wstg": "WSTG-ATHZ-01",
+        "cwe": "CWE-306",
+    },
+    "API_MISSING_RATE_LIMIT_HEADERS": {
+        "owasp": "A04:2021-Insecure Design",
+        "wstg": "WSTG-APIT-02",
+        "cwe": "CWE-770",
+    },
+    # Authentication & Access Control (WSTG-ATHZ, WSTG-INFO)
+    "AUTH_CREDENTIALS_IN_QUERY_STRING": {
+        "owasp": "A07:2021-Identification and Authentication Failures",
+        "wstg": "WSTG-INFO-05",
+        "cwe": "CWE-598",
+    },
+    "AUTH_IDOR_PATH_INDICATOR": {
+        "owasp": "A01:2021-Broken Access Control",
+        "wstg": "WSTG-ATHZ-04",
+        "cwe": "CWE-639",
+    },
+    "AUTH_IDOR_PARAMETER_INDICATOR": {
+        "owasp": "A01:2021-Broken Access Control",
+        "wstg": "WSTG-ATHZ-04",
+        "cwe": "CWE-639",
+    },
+    # Business Logic Security (WSTG-BUSL)
+    "LOGIC_PRICE_PARAMETER_EXPOSED": {
+        "owasp": "A04:2021-Insecure Design",
+        "wstg": "WSTG-BUSL-01",
+        "cwe": "CWE-472",
+    },
+    "LOGIC_QUANTITY_PARAMETER_DETECTED": {
+        "owasp": "A04:2021-Insecure Design",
+        "wstg": "WSTG-BUSL-02",
+        "cwe": "CWE-1284",
+    },
+    "LOGIC_STATE_PARAMETER_EXPOSED": {
+        "owasp": "A04:2021-Insecure Design",
+        "wstg": "WSTG-BUSL-03",
+        "cwe": "CWE-840",
+    },
+    # AI and LLM Application Security (OWASP Top 10 for LLM)
+    "BP-LLM-001": {
+        "owasp": "LLM01:2025-Prompt Injection",
+        "wstg": "WSTG-INPV-01",
+        "cwe": "CWE-20",
+    },
+    "BP-LLM-002": {
+        "owasp": "LLM06:2025-Sensitive Information Disclosure",
+        "wstg": "WSTG-INFO-05",
+        "cwe": "CWE-200",
+    },
+    "BP-LLM-003": {
+        "owasp": "LLM02:2025-Insecure Output Handling",
+        "wstg": "WSTG-INPV-02",
+        "cwe": "CWE-79",
+    },
+    "BP-LLM-004": {
+        "owasp": "LLM08:2025-Excessive Agency",
+        "wstg": "WSTG-ATHZ-02",
+        "cwe": "CWE-285",
+    },
 }
 
 

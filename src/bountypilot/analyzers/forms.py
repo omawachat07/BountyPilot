@@ -114,6 +114,8 @@ class HtmlFormAnalyzer(BaseAnalyzer):
                         remediation="Ensure form action URLs use HTTPS or relative paths.",
                         cwe_id="CWE-319",
                         heuristic_score=7.0,
+                        response_status=response.status_code,
+                        method=response.method,
                     )
                 )
 
@@ -132,13 +134,15 @@ class HtmlFormAnalyzer(BaseAnalyzer):
                         severity=Severity.HIGH,
                         confidence=Confidence.CONFIRMED,
                         affected_url=response.url,
-                        evidence=f"Form contains password input on cleartext page: {response.url}",
+                        evidence=f"Form contains password input on cleartext page: {response.url} (HTTP {response.status_code})",
                         detection_method="Passive inspection of <input type='password'> over HTTP.",
                         reproduction_steps=f"View form with password field on {response.url}.",
                         impact="Credentials can be stolen via network interception or man-in-the-middle script injection.",
                         remediation="Host all authentication and credential forms exclusively over HTTPS.",
                         cwe_id="CWE-319",
                         heuristic_score=7.5,
+                        response_status=response.status_code,
+                        method=response.method,
                     )
                 )
 
@@ -167,6 +171,8 @@ class HtmlFormAnalyzer(BaseAnalyzer):
                             "Observation requiring manual verification. The application might enforce CSRF defenses "
                             "via custom HTTP headers, SameSite cookies, or non-standard token names."
                         ),
+                        response_status=response.status_code,
+                        method=response.method,
                     )
                 )
 

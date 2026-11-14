@@ -15,7 +15,7 @@ from bountypilot.core.enums import (
     Severity,
 )
 from bountypilot.core.exceptions import RecordNotFoundError
-from bountypilot.core.models import AuditEvent, AuthorizationRecord, TargetDefinition
+from bountypilot.core.models import AuditEvent, AuthorizationRecord, Program, TargetDefinition
 from bountypilot.crawler.models import EndpointRecord
 from bountypilot.engagements.models import Engagement
 from bountypilot.findings.models import EvidenceItem, Finding
@@ -38,6 +38,99 @@ class Repository:
         self.db = db
         self.db.init_schema()
 
+    # --- Programs ---
+
+    def save_program(self, program: Program) -> None:
+        """Insert or replace a bug bounty program."""
+        with self.db.transaction() as cur:
+            cur.execute(
+                """
+                INSERT INTO programs (
+                    program_id, name, description, platform, policy_url, contact_email, created_at, owner_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(program_id) DO UPDATE SET
+                    name = excluded.name,
+                    description = excluded.description,
+                    platform = excluded.platform,
+                    policy_url = excluded.policy_url,
+                    contact_email = excluded.contact_email,
+                    owner_id = excluded.owner_id;
+                """,
+                (
+                    program.program_id,
+                    program.name,
+                    program.description,
+                    program.platform,
+                    program.policy_url,
+                    program.contact_email,
+                    program.created_at.isoformat(),
+                    program.owner_id,
+                ),
+            )
+
+    def get_program(self, program_id: str, owner_id: str | None = None) -> Program:
+        """Retrieve program by ID."""
+        cur = self.db.conn.cursor()
+        if owner_id:
+            cur.execute(
+                "SELECT * FROM programs WHERE program_id = ? AND owner_id = ?;",
+                (program_id, owner_id),
+            )
+        else:
+            cur.execute("SELECT * FROM programs WHERE program_id = ?;", (program_id,))
+        row = cur.fetchone()
+        if not row:
+            raise RecordNotFoundError(f"Program '{program_id}' not found.")
+        return Program(
+            program_id=row["program_id"],
+            name=row["name"],
+            description=row["description"],
+            platform=row["platform"],
+            policy_url=row["policy_url"],
+            contact_email=row["contact_email"],
+            created_at=datetime.fromisoformat(row["created_at"]),
+            owner_id=row["owner_id"],
+        )
+
+    def list_programs(self, owner_id: str | None = None) -> list[Program]:
+        """List all bug bounty programs."""
+        cur = self.db.conn.cursor()
+        if owner_id:
+            cur.execute(
+                "SELECT * FROM programs WHERE owner_id = ? ORDER BY created_at DESC;",
+                (owner_id,),
+            )
+        else:
+            cur.execute("SELECT * FROM programs ORDER BY created_at DESC;")
+        rows = cur.fetchall()
+        return [
+            Program(
+                program_id=r["program_id"],
+                name=r["name"],
+                description=r["description"],
+                platform=r["platform"],
+                policy_url=r["policy_url"],
+                contact_email=r["contact_email"],
+                created_at=datetime.fromisoformat(r["created_at"]),
+                owner_id=r["owner_id"],
+            )
+            for r in rows
+        ]
+
+    def delete_program(self, program_id: str, owner_id: str | None = None) -> bool:
+        """Delete program."""
+        with self.db.transaction() as cur:
+            if owner_id:
+                cur.execute(
+                    "DELETE FROM programs WHERE program_id = ? AND owner_id = ?;",
+                    (program_id, owner_id),
+                )
+            else:
+                cur.execute("DELETE FROM programs WHERE program_id = ?;", (program_id,))
+            if cur.rowcount == 0:
+                raise RecordNotFoundError(f"Program '{program_id}' not found.")
+        return True
+
     # --- Engagements & Targets ---
 
     def save_engagement(self, engagement: Engagement) -> None:
@@ -45,21 +138,26 @@ class Repository:
         with self.db.transaction() as cur:
             cur.execute(
                 """
-                INSERT INTO engagements (engagement_id, name, description, created_at, status, owner_id)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO engagements (
+                    engagement_id, program_id, name, description, created_at, status, owner_id, archived
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(engagement_id) DO UPDATE SET
+                    program_id = excluded.program_id,
                     name = excluded.name,
                     description = excluded.description,
                     status = excluded.status,
-                    owner_id = excluded.owner_id;
+                    owner_id = excluded.owner_id,
+                    archived = excluded.archived;
                 """,
                 (
                     engagement.engagement_id,
+                    engagement.program_id,
                     engagement.name,
                     engagement.description,
                     engagement.created_at.isoformat(),
                     engagement.status.value,
                     engagement.owner_id,
+                    1 if engagement.archived else 0,
                 ),
             )
             t = engagement.target_definition
@@ -68,8 +166,9 @@ class Repository:
                 INSERT INTO targets (
                     engagement_id, raw_target, normalized_url, scheme, hostname,
                     port, path, allow_subdomains, allow_private_network, allowed_ports_json,
-                    additional_hostnames_json, environment
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    additional_hostnames_json, wildcard_patterns_json, excluded_patterns_json,
+                    ip_ranges_json, environment, archived
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(engagement_id) DO UPDATE SET
                     raw_target = excluded.raw_target,
                     normalized_url = excluded.normalized_url,
@@ -81,7 +180,11 @@ class Repository:
                     allow_private_network = excluded.allow_private_network,
                     allowed_ports_json = excluded.allowed_ports_json,
                     additional_hostnames_json = excluded.additional_hostnames_json,
-                    environment = excluded.environment;
+                    wildcard_patterns_json = excluded.wildcard_patterns_json,
+                    excluded_patterns_json = excluded.excluded_patterns_json,
+                    ip_ranges_json = excluded.ip_ranges_json,
+                    environment = excluded.environment,
+                    archived = excluded.archived;
                 """,
                 (
                     engagement.engagement_id,
@@ -95,7 +198,11 @@ class Repository:
                     1 if t.allow_private_network else 0,
                     json.dumps(t.allowed_ports),
                     json.dumps(t.additional_hostnames),
+                    json.dumps(t.wildcard_patterns),
+                    json.dumps(t.excluded_patterns),
+                    json.dumps(t.ip_ranges),
                     t.environment,
+                    1 if (t.archived or engagement.archived) else 0,
                 ),
             )
             if engagement.authorization:
@@ -104,8 +211,9 @@ class Repository:
                     """
                     INSERT INTO authorization_records (
                         record_id, engagement_id, analyst_name, target_summary, acknowledged_at, assertion_text,
-                        authorization_basis, permitted_methods_json, starts_at, expires_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        authorization_basis, permitted_methods_json, starts_at, expires_at,
+                        revoked, revoked_at, revocation_reason
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(engagement_id) DO UPDATE SET
                         analyst_name = excluded.analyst_name,
                         target_summary = excluded.target_summary,
@@ -114,7 +222,10 @@ class Repository:
                         authorization_basis = excluded.authorization_basis,
                         permitted_methods_json = excluded.permitted_methods_json,
                         starts_at = excluded.starts_at,
-                        expires_at = excluded.expires_at;
+                        expires_at = excluded.expires_at,
+                        revoked = excluded.revoked,
+                        revoked_at = excluded.revoked_at,
+                        revocation_reason = excluded.revocation_reason;
                     """,
                     (
                         auth.record_id,
@@ -127,6 +238,9 @@ class Repository:
                         json.dumps(auth.permitted_methods),
                         auth.starts_at.isoformat() if auth.starts_at else None,
                         auth.expires_at.isoformat() if auth.expires_at else None,
+                        1 if auth.revoked else 0,
+                        auth.revoked_at.isoformat() if auth.revoked_at else None,
+                        auth.revocation_reason,
                     ),
                 )
 
@@ -157,7 +271,23 @@ class Repository:
             with contextlib.suppress(Exception):
                 additional_hosts = json.loads(t_row["additional_hostnames_json"])
 
+        wildcard_patterns: list[str] = []
+        if "wildcard_patterns_json" in t_keys and t_row["wildcard_patterns_json"]:
+            with contextlib.suppress(Exception):
+                wildcard_patterns = json.loads(t_row["wildcard_patterns_json"])
+
+        excluded_patterns: list[str] = []
+        if "excluded_patterns_json" in t_keys and t_row["excluded_patterns_json"]:
+            with contextlib.suppress(Exception):
+                excluded_patterns = json.loads(t_row["excluded_patterns_json"])
+
+        ip_ranges: list[str] = []
+        if "ip_ranges_json" in t_keys and t_row["ip_ranges_json"]:
+            with contextlib.suppress(Exception):
+                ip_ranges = json.loads(t_row["ip_ranges_json"])
+
         environment = t_row["environment"] if "environment" in t_keys else "production"
+        is_archived = bool(t_row["archived"]) if "archived" in t_keys else False
 
         target_def = TargetDefinition(
             raw_target=t_row["raw_target"],
@@ -170,7 +300,11 @@ class Repository:
             allow_private_network=bool(t_row["allow_private_network"]),
             allowed_ports=json.loads(t_row["allowed_ports_json"]),
             additional_hostnames=additional_hosts,
+            wildcard_patterns=wildcard_patterns,
+            excluded_patterns=excluded_patterns,
+            ip_ranges=ip_ranges,
             environment=environment,
+            archived=is_archived,
         )
 
         cur.execute(
@@ -198,6 +332,15 @@ class Repository:
                 if "expires_at" in a_keys and auth_row["expires_at"]
                 else None
             )
+            revoked = bool(auth_row["revoked"]) if "revoked" in a_keys and auth_row["revoked"] else False
+            revoked_at = (
+                datetime.fromisoformat(auth_row["revoked_at"])
+                if "revoked_at" in a_keys and auth_row["revoked_at"]
+                else None
+            )
+            revocation_reason = (
+                auth_row["revocation_reason"] if "revocation_reason" in a_keys else None
+            )
 
             auth = AuthorizationRecord(
                 record_id=auth_row["record_id"],
@@ -209,11 +352,18 @@ class Repository:
                 permitted_methods=permitted_methods,
                 starts_at=starts_at,
                 expires_at=expires_at,
+                revoked=revoked,
+                revoked_at=revoked_at,
+                revocation_reason=revocation_reason,
             )
 
         row_keys = row.keys()
+        eng_archived = bool(row["archived"]) if "archived" in row_keys else is_archived
+        program_id = row["program_id"] if "program_id" in row_keys else None
+
         return Engagement(
             engagement_id=row["engagement_id"],
+            program_id=program_id,
             name=row["name"],
             description=row["description"],
             created_at=datetime.fromisoformat(row["created_at"]),
@@ -221,18 +371,24 @@ class Repository:
             target_definition=target_def,
             authorization=auth,
             owner_id=row["owner_id"] if "owner_id" in row_keys else "default_analyst",
+            archived=eng_archived,
         )
 
-    def list_engagements(self, owner_id: str | None = None) -> list[Engagement]:
-        """List all engagements, optionally filtered by tenant/owner."""
+    def list_engagements(
+        self, owner_id: str | None = None, include_archived: bool = False
+    ) -> list[Engagement]:
+        """List engagements, optionally filtered by tenant/owner and archive status."""
         cur = self.db.conn.cursor()
+        query = "SELECT engagement_id FROM engagements WHERE 1=1"
+        params: list[Any] = []
+        if not include_archived:
+            query += " AND (archived IS NULL OR archived = 0)"
         if owner_id:
-            cur.execute(
-                "SELECT engagement_id FROM engagements WHERE owner_id = ? ORDER BY created_at DESC;",
-                (owner_id,),
-            )
-        else:
-            cur.execute("SELECT engagement_id FROM engagements ORDER BY created_at DESC;")
+            query += " AND owner_id = ?"
+            params.append(owner_id)
+        query += " ORDER BY created_at DESC;"
+
+        cur.execute(query, params)
         rows = cur.fetchall()
         return [self.get_engagement(r["engagement_id"]) for r in rows]
 
@@ -454,9 +610,17 @@ class Repository:
                         category, severity, confidence, affected_urls_json,
                         detection_method, reproduction_steps, impact, remediation,
                         cwe_id, heuristic_score, status, first_observed, last_observed,
-                        manual_review_notes, status_notes, owasp_category, wstg_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        manual_review_notes, status_notes, owasp_category, wstg_id,
+                        root_cause_id, root_cause_title, is_primary, correlated_finding_ids_json,
+                        environmental_context
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(finding_id) DO UPDATE SET
+                        title = excluded.title,
+                        description = excluded.description,
+                        impact = excluded.impact,
+                        remediation = excluded.remediation,
+                        reproduction_steps = excluded.reproduction_steps,
+                        detection_method = excluded.detection_method,
                         affected_urls_json = excluded.affected_urls_json,
                         severity = excluded.severity,
                         confidence = excluded.confidence,
@@ -465,7 +629,12 @@ class Repository:
                         status = excluded.status,
                         status_notes = excluded.status_notes,
                         owasp_category = excluded.owasp_category,
-                        wstg_id = excluded.wstg_id;
+                        wstg_id = excluded.wstg_id,
+                        root_cause_id = excluded.root_cause_id,
+                        root_cause_title = excluded.root_cause_title,
+                        is_primary = excluded.is_primary,
+                        correlated_finding_ids_json = excluded.correlated_finding_ids_json,
+                        environmental_context = excluded.environmental_context;
                     """,
                     (
                         f.finding_id,
@@ -490,15 +659,24 @@ class Repository:
                         f.status_notes,
                         f.owasp_category,
                         f.wstg_id,
+                        f.root_cause_id,
+                        f.root_cause_title,
+                        1 if f.is_primary else 0,
+                        json.dumps(f.correlated_finding_ids),
+                        f.environmental_context,
                     ),
                 )
                 for ev in f.evidence_items:
                     cur.execute(
                         """
                         INSERT INTO evidence_items (
-                            evidence_id, finding_id, url, snippet, recorded_at
-                        ) VALUES (?, ?, ?, ?, ?)
-                        ON CONFLICT(evidence_id) DO NOTHING;
+                            evidence_id, finding_id, url, snippet, recorded_at,
+                            response_status, method, headers_snippet
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(evidence_id) DO UPDATE SET
+                            response_status = excluded.response_status,
+                            method = excluded.method,
+                            headers_snippet = excluded.headers_snippet;
                         """,
                         (
                             ev.evidence_id,
@@ -506,6 +684,9 @@ class Repository:
                             ev.url,
                             ev.snippet,
                             ev.recorded_at.isoformat(),
+                            ev.response_status,
+                            ev.method,
+                            ev.headers_snippet,
                         ),
                     )
 
@@ -535,15 +716,28 @@ class Repository:
             f_id = r["finding_id"]
             cur.execute("SELECT * FROM evidence_items WHERE finding_id = ?;", (f_id,))
             ev_rows = cur.fetchall()
-            evidence_items = [
-                EvidenceItem(
-                    evidence_id=er["evidence_id"],
-                    url=er["url"],
-                    snippet=er["snippet"],
-                    recorded_at=datetime.fromisoformat(er["recorded_at"]),
+            evidence_items = []
+            for er in ev_rows:
+                ev_keys = set(er.keys())
+                evidence_items.append(
+                    EvidenceItem(
+                        evidence_id=er["evidence_id"],
+                        url=er["url"],
+                        snippet=er["snippet"],
+                        recorded_at=datetime.fromisoformat(er["recorded_at"]),
+                        response_status=er["response_status"] if "response_status" in ev_keys else None,
+                        method=er["method"] if "method" in ev_keys and er["method"] else "GET",
+                        headers_snippet=er["headers_snippet"] if "headers_snippet" in ev_keys else None,
+                    )
                 )
-                for er in ev_rows
-            ]
+
+            row_keys = set(r.keys())
+            rc_id = r["root_cause_id"] if "root_cause_id" in row_keys else None
+            rc_title = r["root_cause_title"] if "root_cause_title" in row_keys else None
+            is_pri = bool(r["is_primary"]) if "is_primary" in row_keys and r["is_primary"] is not None else True
+            corr_ids_raw = r["correlated_finding_ids_json"] if "correlated_finding_ids_json" in row_keys else None
+            corr_ids = json.loads(corr_ids_raw) if corr_ids_raw else []
+            env_ctx = r["environmental_context"] if "environmental_context" in row_keys else None
 
             findings.append(
                 Finding(
@@ -570,6 +764,11 @@ class Repository:
                     status_notes=r["status_notes"],
                     owasp_category=r["owasp_category"],
                     wstg_id=r["wstg_id"],
+                    root_cause_id=rc_id,
+                    root_cause_title=rc_title,
+                    is_primary=is_pri,
+                    correlated_finding_ids=corr_ids,
+                    environmental_context=env_ctx,
                 )
             )
 
@@ -587,15 +786,28 @@ class Repository:
             (finding_id,),
         )
         ev_rows = cur.fetchall()
-        evidence_items = [
-            EvidenceItem(
-                evidence_id=er["evidence_id"],
-                url=er["url"],
-                snippet=er["snippet"],
-                recorded_at=datetime.fromisoformat(er["recorded_at"]),
+        evidence_items = []
+        for er in ev_rows:
+            ev_keys = set(er.keys())
+            evidence_items.append(
+                EvidenceItem(
+                    evidence_id=er["evidence_id"],
+                    url=er["url"],
+                    snippet=er["snippet"],
+                    recorded_at=datetime.fromisoformat(er["recorded_at"]),
+                    response_status=er["response_status"] if "response_status" in ev_keys else None,
+                    method=er["method"] if "method" in ev_keys and er["method"] else "GET",
+                    headers_snippet=er["headers_snippet"] if "headers_snippet" in ev_keys else None,
+                )
             )
-            for er in ev_rows
-        ]
+        row_keys = set(row.keys())
+        rc_id = row["root_cause_id"] if "root_cause_id" in row_keys else None
+        rc_title = row["root_cause_title"] if "root_cause_title" in row_keys else None
+        is_pri = bool(row["is_primary"]) if "is_primary" in row_keys and row["is_primary"] is not None else True
+        corr_ids_raw = row["correlated_finding_ids_json"] if "correlated_finding_ids_json" in row_keys else None
+        corr_ids = json.loads(corr_ids_raw) if corr_ids_raw else []
+        env_ctx = row["environmental_context"] if "environmental_context" in row_keys else None
+
         return Finding(
             finding_id=row["finding_id"],
             engagement_id=row["engagement_id"],
@@ -620,6 +832,11 @@ class Repository:
             status_notes=row["status_notes"],
             owasp_category=row["owasp_category"],
             wstg_id=row["wstg_id"],
+            root_cause_id=rc_id,
+            root_cause_title=rc_title,
+            is_primary=is_pri,
+            correlated_finding_ids=corr_ids,
+            environmental_context=env_ctx,
         )
 
     def get_all_findings(self) -> list[Finding]:

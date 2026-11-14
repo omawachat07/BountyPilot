@@ -212,7 +212,7 @@ export const FindingDetail: React.FC<FindingDetailProps> = ({
           {/* Lifecycle Status & Triage Form */}
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 shadow-sm">
             <h3 className="text-xs font-mono uppercase font-bold text-slate-300 tracking-wider pb-2 border-b border-slate-800">
-              Analyst Review & Triage
+              Review & Triage
             </h3>
 
             {saveSuccess && (
